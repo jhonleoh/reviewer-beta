@@ -26,27 +26,44 @@ const LeaderboardRankingDisplay = ({
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    let isMounted = true;
+    let retryCount = 0;
+    const maxRetries = 2;
+
     // Get ranking information and top scorers after render
     const fetchData = async () => {
+      if (!isMounted) return;
+
       setIsLoading(true);
       try {
         // Get user ranking
         const rankInfo = await getUserRanking(studentName, subjectId);
-        setRanking(rankInfo);
+        if (isMounted) setRanking(rankInfo);
 
         // Get top scorers for this subject
         const entries = await getEntriesBySubject(subjectId);
-        setTopScorers(entries.slice(0, 3));
+        if (isMounted) setTopScorers(entries.slice(0, 3));
       } catch (error) {
         console.error("Error fetching leaderboard data:", error);
+        // Only retry a limited number of times to prevent infinite loops
+        if (retryCount < maxRetries) {
+          retryCount++;
+          // Wait a moment before retrying
+          setTimeout(fetchData, 2000);
+        }
       } finally {
-        setIsLoading(false);
+        if (isMounted) setIsLoading(false);
       }
     };
 
     if (studentName) {
       fetchData();
     }
+
+    // Cleanup function to prevent state updates after unmount
+    return () => {
+      isMounted = false;
+    };
   }, [studentName, subjectId, getUserRanking, getEntriesBySubject]);
 
   const getRankEmoji = () => {

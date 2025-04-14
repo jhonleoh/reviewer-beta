@@ -561,32 +561,46 @@ const Practice = () => {
 
   const scoreData = calculateScore();
 
-  // Add to leaderboard when quiz is completed
+  // Add to leaderboard when quiz is completed - fixed to prevent infinite loop
   useEffect(() => {
+    let isMounted = true;
     const addEntryToLeaderboard = async () => {
-      if (quizCompleted && studentName && !leaderboardEntryAdded && showResults) {
+      // Only proceed if we have all data and haven't already added the entry
+      if (quizCompleted && studentName && !leaderboardEntryAdded) {
         setIsAddingToLeaderboard(true);
         try {
-          await addLeaderboardEntry({
-            name: studentName,
-            subjectId: subject.id,
-            score: scoreData.score,
-            totalQuestions: scoreData.total,
-            percentage: scoreData.percentage
-          });
-          setLeaderboardEntryAdded(true);
+          // Only add if the component is still mounted
+          if (isMounted) {
+            await addLeaderboardEntry({
+              name: studentName,
+              subjectId: subject.id,
+              score: scoreData.score,
+              totalQuestions: scoreData.total,
+              percentage: scoreData.percentage
+            });
+            // Set flag that we've added the entry to prevent duplicate submissions
+            if (isMounted) setLeaderboardEntryAdded(true);
+          }
         } catch (error) {
           console.error("Error adding entry to leaderboard:", error);
           // We still mark it as added to prevent multiple attempts
-          setLeaderboardEntryAdded(true);
+          if (isMounted) setLeaderboardEntryAdded(true);
         } finally {
-          setIsAddingToLeaderboard(false);
+          if (isMounted) setIsAddingToLeaderboard(false);
         }
       }
     };
 
-    addEntryToLeaderboard();
-  }, [quizCompleted, studentName, leaderboardEntryAdded, showResults, addLeaderboardEntry, subject.id, scoreData]);
+    // Only run once when quiz is completed
+    if (quizCompleted && studentName && !leaderboardEntryAdded) {
+      addEntryToLeaderboard();
+    }
+
+    // Cleanup function to prevent state updates after unmount
+    return () => {
+      isMounted = false;
+    };
+  }, [quizCompleted, studentName, leaderboardEntryAdded, addLeaderboardEntry, subject.id, scoreData]);
 
   // Determine if the current answer is valid for submission
   const isCurrentAnswerValid = () => {

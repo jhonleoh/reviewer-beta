@@ -10,7 +10,7 @@
 
 # Environment variables - these will be overridden by Netlify UI settings
 [build.environment]
-  VITE_API_URL = "https://reviewer-beta.pages.dev/api"
+  VITE_API_URL = "https://reviewer-beta.vercel.app/api"  # Updated API URL
 
 # Handle images from remote sources
 [images]

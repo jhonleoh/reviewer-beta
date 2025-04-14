@@ -72,17 +72,37 @@ router.get('/ranking/:name', async (req, res) => {
 // Add a new leaderboard entry
 router.post('/', async (req, res) => {
   try {
+    const { name, subjectId, score, totalQuestions, percentage } = req.body;
+
+    // Check for duplicate entry (same name, same subject, same score within the last 10 minutes)
+    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+    const existingEntry = await LeaderboardEntry.findOne({
+      name: { $regex: new RegExp('^' + name + '$', 'i') }, // Case insensitive name match
+      subjectId,
+      score,
+      totalQuestions,
+      timestamp: { $gte: tenMinutesAgo }
+    });
+
+    if (existingEntry) {
+      // A duplicate entry was found, return the existing entry
+      console.log(`Duplicate entry prevented for ${name} on subject ${subjectId}`);
+      return res.status(200).json(existingEntry);
+    }
+
+    // No duplicate found, create new entry
     const entry = new LeaderboardEntry({
-      name: req.body.name,
-      subjectId: req.body.subjectId,
-      score: req.body.score,
-      totalQuestions: req.body.totalQuestions,
-      percentage: req.body.percentage
+      name,
+      subjectId,
+      score,
+      totalQuestions,
+      percentage
     });
 
     const newEntry = await entry.save();
     res.status(201).json(newEntry);
   } catch (error) {
+    console.error('Error adding leaderboard entry:', error);
     res.status(400).json({ message: error.message });
   }
 });

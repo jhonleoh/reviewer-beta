@@ -152,7 +152,26 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
   // Add a new leaderboard entry via API
   const addLeaderboardEntry = async (entry: Omit<LeaderboardEntry, "_id" | "id" | "timestamp">) => {
     dispatch({ type: "SET_LOADING", payload: true });
+
     try {
+      // Check if we already have this entry in our state (prevent duplicates)
+      const isDuplicate = state.entries.some(existingEntry =>
+        existingEntry.name.toLowerCase() === entry.name.toLowerCase() &&
+        existingEntry.subjectId === entry.subjectId &&
+        existingEntry.score === entry.score &&
+        existingEntry.totalQuestions === entry.totalQuestions &&
+        // Only consider entries from the last 10 minutes
+        (typeof existingEntry.timestamp === 'number'
+          ? Date.now() - existingEntry.timestamp < 10 * 60 * 1000
+          : (new Date().getTime() - new Date(existingEntry.timestamp).getTime()) < 10 * 60 * 1000)
+      );
+
+      if (isDuplicate) {
+        console.log('Prevented duplicate entry submission');
+        dispatch({ type: "SET_LOADING", payload: false });
+        return;
+      }
+
       const newEntry = await apiFetch<LeaderboardEntry>(
         API_ENDPOINTS.LEADERBOARD.ADD_ENTRY,
         {
@@ -163,11 +182,19 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
 
       dispatch({ type: "ADD_ENTRY", payload: newEntry });
 
-      // Refresh the leaderboard to get the latest data
-      await fetchLeaderboardEntries();
+      // Refresh the leaderboard to get the latest data (but don't wait for it)
+      fetchLeaderboardEntries().catch(console.error);
 
-      // Also save to localStorage as backup
-      const updatedEntries = [...state.entries, newEntry];
+      // Limit entries in localStorage to prevent overflow
+      // Only save 100 most recent entries
+      const updatedEntries = [...state.entries, newEntry]
+        .sort((a, b) => {
+          const timeA = typeof a.timestamp === 'number' ? a.timestamp : new Date(a.timestamp).getTime();
+          const timeB = typeof b.timestamp === 'number' ? b.timestamp : new Date(b.timestamp).getTime();
+          return timeB - timeA; // Sort by timestamp, most recent first
+        })
+        .slice(0, 100); // Limit to 100 entries
+
       localStorage.setItem("leaderboardEntries", JSON.stringify(updatedEntries));
 
     } catch (error) {
@@ -181,7 +208,33 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
         timestamp: Date.now(),
       };
 
-      const updatedEntries = [...state.entries, localEntry];
+      // Check again for duplicates in our local state
+      const isDuplicate = state.entries.some(existingEntry =>
+        existingEntry.name.toLowerCase() === entry.name.toLowerCase() &&
+        existingEntry.subjectId === entry.subjectId &&
+        existingEntry.score === entry.score &&
+        existingEntry.totalQuestions === entry.totalQuestions &&
+        // Only consider entries from the last 10 minutes
+        (typeof existingEntry.timestamp === 'number'
+          ? Date.now() - existingEntry.timestamp < 10 * 60 * 1000
+          : (new Date().getTime() - new Date(existingEntry.timestamp).getTime()) < 10 * 60 * 1000)
+      );
+
+      if (isDuplicate) {
+        console.log('Prevented duplicate local entry');
+        dispatch({ type: "SET_LOADING", payload: false });
+        return;
+      }
+
+      // Limit entries in localStorage
+      const updatedEntries = [...state.entries, localEntry]
+        .sort((a, b) => {
+          const timeA = typeof a.timestamp === 'number' ? a.timestamp : new Date(a.timestamp).getTime();
+          const timeB = typeof b.timestamp === 'number' ? b.timestamp : new Date(b.timestamp).getTime();
+          return timeB - timeA; // Sort by timestamp, most recent first
+        })
+        .slice(0, 100); // Limit to 100 entries
+
       localStorage.setItem("leaderboardEntries", JSON.stringify(updatedEntries));
       dispatch({ type: "ADD_ENTRY", payload: localEntry as LeaderboardEntry });
     } finally {
