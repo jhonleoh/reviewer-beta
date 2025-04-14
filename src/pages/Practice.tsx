@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Trophy, Loader2 } from "lucide-react";
 
 import { getSubjectById } from "@/data/subjects";
 import { getPracticeSetBySubjectId, type Question, QuestionType } from "@/data/practice";
@@ -720,11 +721,27 @@ const Practice = () => {
             <p className="mb-2 text-xl font-medium">
               You scored {scoreData.score} out of {scoreData.total}
             </p>
-            <p className="text-muted-foreground">
+            <p className="text-muted-foreground mb-4">
               {scoreData.percentage >= 70
                 ? "Great job! You've mastered this subject."
                 : "Keep practicing to improve your score."}
             </p>
+
+            {/* Student Rank Display - New Section */}
+            {studentName && (
+              <div className="mb-4 border-t border-b py-3 border-primary/20">
+                <p className="text-lg font-semibold">Your Ranking</p>
+                <div className="mt-2 flex items-center justify-center">
+                  <Trophy className="mr-2 h-5 w-5 text-yellow-500" />
+                  <span className="text-lg font-bold rank-number">
+                    {/* This will be filled by LeaderboardRankingDisplay component via DOM manipulation */}
+                    <span id="student-rank-value">--</span>
+                    <span className="text-sm font-normal opacity-70"> / </span>
+                    <span id="student-rank-total" className="text-sm font-normal opacity-70">--</span>
+                  </span>
+                </div>
+              </div>
+            )}
 
             {/* Always show leaderboard ranking display if we have a student name */}
             {studentName && (

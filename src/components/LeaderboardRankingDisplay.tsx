@@ -126,6 +126,23 @@ const LeaderboardRankingDisplay = ({
     };
   }, [studentName, subjectId, getUserRanking, getEntriesBySubject, state.entries, fetchFailed, fetchAttempted]);
 
+  // Update DOM elements with ranking information when available
+  useEffect(() => {
+    // Only run this effect when we have ranking data and we're not loading
+    if (!isLoading && ranking.rank > 0) {
+      const rankValueElement = document.getElementById('student-rank-value');
+      const rankTotalElement = document.getElementById('student-rank-total');
+
+      if (rankValueElement) {
+        rankValueElement.textContent = ranking.rank.toString();
+      }
+
+      if (rankTotalElement) {
+        rankTotalElement.textContent = ranking.total.toString();
+      }
+    }
+  }, [isLoading, ranking.rank, ranking.total]);
+
   const getRankEmoji = () => {
     if (ranking.rank === 1) return "🏆";
     if (ranking.rank === 2) return "🥈";
@@ -144,6 +161,18 @@ const LeaderboardRankingDisplay = ({
 
   // Immediately show an interim message while loading
   if (isLoading) {
+    // Update loading state in DOM
+    const rankValueElement = document.getElementById('student-rank-value');
+    const rankTotalElement = document.getElementById('student-rank-total');
+
+    if (rankValueElement) {
+      rankValueElement.textContent = "...";
+    }
+
+    if (rankTotalElement) {
+      rankTotalElement.textContent = "...";
+    }
+
     return (
       <div className="space-y-4 pt-4 text-center">
         <div className="rounded-lg bg-primary/10 p-4">
@@ -173,6 +202,18 @@ const LeaderboardRankingDisplay = ({
 
   // Simple display if we couldn't get the ranking
   if (fetchFailed && ranking.rank === 0) {
+    // Update failed state in DOM
+    const rankValueElement = document.getElementById('student-rank-value');
+    const rankTotalElement = document.getElementById('student-rank-total');
+
+    if (rankValueElement) {
+      rankValueElement.textContent = "N/A";
+    }
+
+    if (rankTotalElement) {
+      rankTotalElement.textContent = "-";
+    }
+
     return (
       <div className="space-y-4 pt-4 text-center">
         <div className="rounded-lg bg-primary/10 p-4">
@@ -206,8 +247,14 @@ const LeaderboardRankingDisplay = ({
           <Trophy className="h-8 w-8 text-yellow-500" />
         </div>
         <h3 className="mt-2 text-xl font-bold">
-          {getRankEmoji()} Your Ranking: {ranking.rank > 0 ? ranking.rank : "N/A"}
-          {ranking.total > 0 ? ` of ${ranking.total}` : ""}
+          {getRankEmoji()} Your Ranking: {ranking.rank > 0 ? (
+            <>
+              <span id="student-rank-value">{ranking.rank}</span>
+              {ranking.total > 0 && (
+                <> of <span id="student-rank-total">{ranking.total}</span></>
+              )}
+            </>
+          ) : "N/A"}
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
           {ranking.rank > 0 ? getRankMessage() : "Your score has been recorded!"}
