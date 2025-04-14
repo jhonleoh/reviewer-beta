@@ -1,0 +1,17 @@
+[build]
+  command = "bun install && bun run build"
+  publish = "dist"
+
+# Handle SPA routing
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Environment variables - these will be overridden by Netlify UI settings
+[build.environment]
+  VITE_API_URL = "https://reviewer-api.render.com/api"
+
+# Handle images from remote sources
+[images]
+  remote_images = ["https://source.unsplash.com/.*", "https://images.unsplash.com/.*", "https://ext.same-assets.com/.*", "https://ugc.same-assets.com/.*", "https://minnit.chat/**"]

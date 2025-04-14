@@ -1,0 +1,51 @@
+import { useEffect } from "react";
+import { Routes, Route, Navigate, BrowserRouter } from "react-router-dom";
+
+import Layout from "./components/Layout";
+import Portal from "./pages/Portal";
+import Subject from "./pages/Subject";
+import Practice from "./pages/Practice";
+import Flashcards from "./pages/Flashcards";
+import Archive from "./pages/Archive";
+import Leaderboard from "./pages/Leaderboard";
+import Status from "./pages/Status";
+
+import { StateProvider } from "./context/StateContext";
+import { ArchiveProvider } from "./context/ArchiveContext";
+import { PrivacyProvider } from "./context/PrivacyContext";
+import { LeaderboardProvider } from "./context/LeaderboardContext";
+import { applySourceProtection } from "./utils/dataProtection";
+
+function App() {
+  // Apply source protection on mount
+  useEffect(() => {
+    applySourceProtection();
+  }, []);
+
+  return (
+    <StateProvider>
+      <PrivacyProvider>
+        <ArchiveProvider>
+          <LeaderboardProvider>
+            <BrowserRouter>
+              <Layout>
+                <Routes>
+                  <Route path="/" element={<Portal />} />
+                  <Route path="/subject/:subjectId" element={<Subject />} />
+                  <Route path="/practice/:subjectId" element={<Practice />} />
+                  <Route path="/flashcards/:subjectId" element={<Flashcards />} />
+                  <Route path="/archive" element={<Archive />} />
+                  <Route path="/leaderboard" element={<Leaderboard />} />
+                  <Route path="/status" element={<Status />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Layout>
+            </BrowserRouter>
+          </LeaderboardProvider>
+        </ArchiveProvider>
+      </PrivacyProvider>
+    </StateProvider>
+  );
+}
+
+export default App;

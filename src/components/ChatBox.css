@@ -1,0 +1,48 @@
+/* ChatBox.css */
+.minnit-chat-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Override Minnit iframe styles to ensure proper integration */
+.minnit-chat-sembed {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  position: relative;
+}
+
+.minnit-chat-sembed > iframe {
+  width: 100% !important;
+  height: 100% !important;
+  border: none !important;
+  background-color: transparent !important;
+  display: block !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+}
+
+/* Fix for mobile device viewing */
+@media (max-width: 768px) {
+  .minnit-chat-fullscreen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9999;
+    background: var(--background);
+  }
+
+  .minnit-chat-fullscreen .minnit-chat-container {
+    height: calc(100% - 40px); /* Account for header */
+  }
+}

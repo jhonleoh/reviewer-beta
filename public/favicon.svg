@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <!-- Background Circle -->
+  <circle cx="32" cy="32" r="32" fill="#4f46e5" />
+
+  <!-- Flashcard Stack -->
+  <rect x="12" y="18" width="40" height="28" rx="3" fill="white" stroke="#e0e0e0" stroke-width="1" />
+  <rect x="15" y="21" width="34" height="22" rx="2" fill="#f5f5f5" />
+
+  <!-- IT1F Text -->
+  <text x="32" y="36" font-family="Arial, sans-serif" font-size="14" font-weight="bold" text-anchor="middle" fill="#4f46e5">IT1F</text>
+
+  <!-- Question Mark -->
+  <text x="45" y="31" font-family="Arial, sans-serif" font-size="10" font-weight="bold" text-anchor="middle" fill="#4f46e5">?</text>
+
+  <!-- Check Mark -->
+  <path d="M20 30L23 33L27 27" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
