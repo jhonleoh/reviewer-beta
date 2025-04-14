@@ -20,51 +20,100 @@ const LeaderboardRankingDisplay = ({
   percentage
 }: LeaderboardRankingDisplayProps) => {
   const navigate = useNavigate();
-  const { getUserRanking, getEntriesBySubject } = useLeaderboard();
+  const { getUserRanking, getEntriesBySubject, state } = useLeaderboard();
   const [ranking, setRanking] = useState({ rank: 0, total: 0 });
   const [topScorers, setTopScorers] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchFailed, setFetchFailed] = useState(false);
 
+  // Use a more direct approach to avoid infinite loading
   useEffect(() => {
     let isMounted = true;
-    let retryCount = 0;
-    const maxRetries = 2;
 
-    // Get ranking information and top scorers after render
-    const fetchData = async () => {
-      if (!isMounted) return;
+    // Set a timeout to prevent the loading state from lasting too long
+    const timeoutId = setTimeout(() => {
+      if (isMounted && isLoading) {
+        console.log('Ranking fetch timed out - using fallback data');
+        setFetchFailed(true);
+        setIsLoading(false);
+      }
+    }, 5000); // 5 second timeout
 
-      setIsLoading(true);
-      try {
-        // Get user ranking
-        const rankInfo = await getUserRanking(studentName, subjectId);
-        if (isMounted) setRanking(rankInfo);
+    // Check if the student name exists in our current leaderboard state
+    const findRankLocally = () => {
+      // Only use this if we have some entries and the fetching failed
+      if (state.entries.length > 0 && fetchFailed) {
+        console.log('Using local ranking calculation');
 
-        // Get top scorers for this subject
-        const entries = await getEntriesBySubject(subjectId);
-        if (isMounted) setTopScorers(entries.slice(0, 3));
-      } catch (error) {
-        console.error("Error fetching leaderboard data:", error);
-        // Only retry a limited number of times to prevent infinite loops
-        if (retryCount < maxRetries) {
-          retryCount++;
-          // Wait a moment before retrying
-          setTimeout(fetchData, 2000);
-        }
-      } finally {
-        if (isMounted) setIsLoading(false);
+        // Filter entries by subject
+        const subjectEntries = state.entries.filter(entry => entry.subjectId === subjectId);
+
+        // Sort by percentage descending
+        const sortedEntries = [...subjectEntries].sort(
+          (a, b) => Number(b.percentage) - Number(a.percentage)
+        );
+
+        // Find student's position
+        const userEntryIndex = sortedEntries.findIndex(
+          entry => entry.name.toLowerCase() === studentName.toLowerCase()
+        );
+
+        // Set ranking data
+        setRanking({
+          rank: userEntryIndex === -1 ? 0 : userEntryIndex + 1,
+          total: sortedEntries.length
+        });
+
+        // Set top scorers
+        setTopScorers(sortedEntries.slice(0, 3));
       }
     };
 
-    if (studentName) {
-      fetchData();
+    const fetchData = async () => {
+      if (!isMounted || !studentName) return;
+
+      setIsLoading(true);
+      setFetchFailed(false);
+
+      try {
+        // Try to get user ranking first
+        const rankInfo = await getUserRanking(studentName, subjectId);
+
+        if (isMounted) {
+          setRanking(rankInfo);
+
+          // Then get top scorers
+          try {
+            const entries = await getEntriesBySubject(subjectId);
+            if (isMounted) {
+              setTopScorers(entries.slice(0, 3));
+            }
+          } catch (error) {
+            console.error("Error fetching top scorers:", error);
+            findRankLocally();
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching user ranking:", error);
+        setFetchFailed(true);
+        findRankLocally();
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    if (studentName && subjectId) {
+      // Add a small delay to allow the leaderboard context to update first
+      setTimeout(fetchData, 500);
     }
 
-    // Cleanup function to prevent state updates after unmount
     return () => {
       isMounted = false;
+      clearTimeout(timeoutId);
     };
-  }, [studentName, subjectId, getUserRanking, getEntriesBySubject]);
+  }, [studentName, subjectId, getUserRanking, getEntriesBySubject, state.entries, fetchFailed]);
 
   const getRankEmoji = () => {
     if (ranking.rank === 1) return "🏆";
@@ -82,6 +131,7 @@ const LeaderboardRankingDisplay = ({
     return "Keep practicing to improve your ranking!";
   };
 
+  // Show a simple view if loading takes too long
   if (isLoading) {
     return (
       <div className="flex justify-center py-6 text-center">
@@ -89,6 +139,34 @@ const LeaderboardRankingDisplay = ({
           <Loader2 className="mb-2 h-8 w-8 animate-spin text-primary" />
           <p>Loading ranking data...</p>
         </div>
+      </div>
+    );
+  }
+
+  // Simple display if we couldn't get the ranking
+  if (fetchFailed && ranking.rank === 0) {
+    return (
+      <div className="space-y-4 pt-4 text-center">
+        <div className="rounded-lg bg-primary/10 p-4">
+          <div className="flex justify-center">
+            <Trophy className="h-8 w-8 text-yellow-500" />
+          </div>
+          <h3 className="mt-2 text-xl font-bold">
+            Your Score: {score} / {total} ({percentage}%)
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Your score has been recorded!
+          </p>
+        </div>
+
+        <Button
+          variant="outline"
+          className="mt-4 w-full"
+          onClick={() => navigate("/leaderboard")}
+        >
+          <span>View Full Leaderboard</span>
+          <ArrowUpRight className="ml-2 h-4 w-4" />
+        </Button>
       </div>
     );
   }
@@ -117,7 +195,7 @@ const LeaderboardRankingDisplay = ({
           <ul className="space-y-2">
             {topScorers.map((entry, idx) => (
               <li
-                key={entry._id || entry.id}
+                key={entry._id || entry.id || idx}
                 className={`flex items-center justify-between rounded-md p-2 text-sm
                   ${entry.name === studentName ? "bg-primary/20 font-bold" : "bg-secondary/10"}`}
               >

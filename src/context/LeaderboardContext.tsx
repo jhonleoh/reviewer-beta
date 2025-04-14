@@ -149,28 +149,31 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
     await fetchLeaderboardEntries();
   };
 
-  // Add a new leaderboard entry via API
+  // Add a new leaderboard entry via API - with improved duplicate prevention
   const addLeaderboardEntry = async (entry: Omit<LeaderboardEntry, "_id" | "id" | "timestamp">) => {
+    // First, check for exact duplicates in the most recent entries (last 5 minutes)
+    const fiveMinutesAgo = Date.now() - 5 * 60 * 1000;
+
+    const exactDuplicate = state.entries.some(existingEntry =>
+      existingEntry.name.toLowerCase() === entry.name.toLowerCase() &&
+      existingEntry.subjectId === entry.subjectId &&
+      existingEntry.score === entry.score &&
+      existingEntry.totalQuestions === entry.totalQuestions &&
+      existingEntry.percentage === entry.percentage &&
+      // Only check recent entries
+      ((typeof existingEntry.timestamp === 'number' && existingEntry.timestamp > fiveMinutesAgo) ||
+       (existingEntry.timestamp instanceof Date && existingEntry.timestamp.getTime() > fiveMinutesAgo))
+    );
+
+    if (exactDuplicate) {
+      console.log('Prevented exact duplicate entry submission');
+      return; // Don't even start the loading process
+    }
+
     dispatch({ type: "SET_LOADING", payload: true });
 
     try {
-      // Check if we already have this entry in our state (prevent duplicates)
-      const isDuplicate = state.entries.some(existingEntry =>
-        existingEntry.name.toLowerCase() === entry.name.toLowerCase() &&
-        existingEntry.subjectId === entry.subjectId &&
-        existingEntry.score === entry.score &&
-        existingEntry.totalQuestions === entry.totalQuestions &&
-        // Only consider entries from the last 10 minutes
-        (typeof existingEntry.timestamp === 'number'
-          ? Date.now() - existingEntry.timestamp < 10 * 60 * 1000
-          : (new Date().getTime() - new Date(existingEntry.timestamp).getTime()) < 10 * 60 * 1000)
-      );
-
-      if (isDuplicate) {
-        console.log('Prevented duplicate entry submission');
-        dispatch({ type: "SET_LOADING", payload: false });
-        return;
-      }
+      console.log('Submitting leaderboard entry to API:', entry);
 
       const newEntry = await apiFetch<LeaderboardEntry>(
         API_ENDPOINTS.LEADERBOARD.ADD_ENTRY,
@@ -180,63 +183,52 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
         }
       );
 
+      console.log('Successfully added entry to leaderboard:', newEntry);
+
+      // Add to state after successful API call
       dispatch({ type: "ADD_ENTRY", payload: newEntry });
 
-      // Refresh the leaderboard to get the latest data (but don't wait for it)
-      fetchLeaderboardEntries().catch(console.error);
-
-      // Limit entries in localStorage to prevent overflow
-      // Only save 100 most recent entries
-      const updatedEntries = [...state.entries, newEntry]
+      // Store entries with the most recent first, and limit to 50
+      const updatedEntries = [newEntry, ...state.entries]
         .sort((a, b) => {
           const timeA = typeof a.timestamp === 'number' ? a.timestamp : new Date(a.timestamp).getTime();
           const timeB = typeof b.timestamp === 'number' ? b.timestamp : new Date(b.timestamp).getTime();
-          return timeB - timeA; // Sort by timestamp, most recent first
+          return timeB - timeA; // Most recent first
         })
-        .slice(0, 100); // Limit to 100 entries
+        .slice(0, 50); // Limit to 50 entries for performance
 
       localStorage.setItem("leaderboardEntries", JSON.stringify(updatedEntries));
+
+      // Refresh data asynchronously (but don't wait for it)
+      setTimeout(() => {
+        fetchLeaderboardEntries().catch(console.error);
+      }, 1000);
 
     } catch (error) {
       console.error("Error adding leaderboard entry:", error);
       dispatch({ type: "SET_ERROR", payload: "Failed to add entry to leaderboard" });
 
-      // Fallback to local storage if API fails
-      const localEntry = {
-        ...entry,
-        id: crypto.randomUUID(),
-        timestamp: Date.now(),
-      };
+      // Only add locally if we're sure it's not a duplicate
+      if (!exactDuplicate) {
+        // Fallback to local storage if API fails
+        const localEntry = {
+          ...entry,
+          id: crypto.randomUUID(),
+          timestamp: Date.now(),
+        };
 
-      // Check again for duplicates in our local state
-      const isDuplicate = state.entries.some(existingEntry =>
-        existingEntry.name.toLowerCase() === entry.name.toLowerCase() &&
-        existingEntry.subjectId === entry.subjectId &&
-        existingEntry.score === entry.score &&
-        existingEntry.totalQuestions === entry.totalQuestions &&
-        // Only consider entries from the last 10 minutes
-        (typeof existingEntry.timestamp === 'number'
-          ? Date.now() - existingEntry.timestamp < 10 * 60 * 1000
-          : (new Date().getTime() - new Date(existingEntry.timestamp).getTime()) < 10 * 60 * 1000)
-      );
+        // Store with most recent first, and limit to 50
+        const updatedEntries = [localEntry as LeaderboardEntry, ...state.entries]
+          .sort((a, b) => {
+            const timeA = typeof a.timestamp === 'number' ? a.timestamp : new Date(a.timestamp).getTime();
+            const timeB = typeof b.timestamp === 'number' ? b.timestamp : new Date(b.timestamp).getTime();
+            return timeB - timeA; // Most recent first
+          })
+          .slice(0, 50); // Limit to 50 entries
 
-      if (isDuplicate) {
-        console.log('Prevented duplicate local entry');
-        dispatch({ type: "SET_LOADING", payload: false });
-        return;
+        localStorage.setItem("leaderboardEntries", JSON.stringify(updatedEntries));
+        dispatch({ type: "ADD_ENTRY", payload: localEntry as LeaderboardEntry });
       }
-
-      // Limit entries in localStorage
-      const updatedEntries = [...state.entries, localEntry]
-        .sort((a, b) => {
-          const timeA = typeof a.timestamp === 'number' ? a.timestamp : new Date(a.timestamp).getTime();
-          const timeB = typeof b.timestamp === 'number' ? b.timestamp : new Date(b.timestamp).getTime();
-          return timeB - timeA; // Sort by timestamp, most recent first
-        })
-        .slice(0, 100); // Limit to 100 entries
-
-      localStorage.setItem("leaderboardEntries", JSON.stringify(updatedEntries));
-      dispatch({ type: "ADD_ENTRY", payload: localEntry as LeaderboardEntry });
     } finally {
       dispatch({ type: "SET_LOADING", payload: false });
     }

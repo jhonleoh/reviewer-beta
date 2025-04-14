@@ -69,25 +69,51 @@ router.get('/ranking/:name', async (req, res) => {
   }
 });
 
-// Add a new leaderboard entry
+// Add a new leaderboard entry with strict duplicate prevention
 router.post('/', async (req, res) => {
   try {
     const { name, subjectId, score, totalQuestions, percentage } = req.body;
 
-    // Check for duplicate entry (same name, same subject, same score within the last 10 minutes)
-    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-    const existingEntry = await LeaderboardEntry.findOne({
-      name: { $regex: new RegExp('^' + name + '$', 'i') }, // Case insensitive name match
+    console.log(`Received leaderboard entry request: ${name}, ${subjectId}, score: ${score}/${totalQuestions}`);
+
+    // Get normalized name for case-insensitive comparison
+    const normalizedName = name.trim().toLowerCase();
+
+    // Check for exact duplicate entry in the last 5 minutes
+    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+    const exactDuplicate = await LeaderboardEntry.findOne({
+      // Use regex for case-insensitive match
+      name: { $regex: new RegExp(`^${normalizedName}$`, 'i') },
       subjectId,
       score,
       totalQuestions,
-      timestamp: { $gte: tenMinutesAgo }
+      percentage,
+      timestamp: { $gte: fiveMinutesAgo }
     });
 
-    if (existingEntry) {
-      // A duplicate entry was found, return the existing entry
-      console.log(`Duplicate entry prevented for ${name} on subject ${subjectId}`);
-      return res.status(200).json(existingEntry);
+    if (exactDuplicate) {
+      console.log(`Prevented exact duplicate for ${name} on subject ${subjectId}`);
+      return res.status(200).json(exactDuplicate);
+    }
+
+    // Check if the same user has submitted multiple entries for the same subject recently
+    // Only allow one entry per 5 minutes for the same user/subject combination
+    const recentUserEntry = await LeaderboardEntry.findOne({
+      name: { $regex: new RegExp(`^${normalizedName}$`, 'i') },
+      subjectId,
+      timestamp: { $gte: fiveMinutesAgo }
+    });
+
+    if (recentUserEntry) {
+      console.log(`User ${name} already submitted for subject ${subjectId} in the last 5 minutes. Updating instead.`);
+      // Update the existing entry instead of creating a new one
+      recentUserEntry.score = score;
+      recentUserEntry.totalQuestions = totalQuestions;
+      recentUserEntry.percentage = percentage;
+      recentUserEntry.timestamp = new Date(); // Update timestamp
+
+      const updatedEntry = await recentUserEntry.save();
+      return res.status(200).json(updatedEntry);
     }
 
     // No duplicate found, create new entry
@@ -100,6 +126,8 @@ router.post('/', async (req, res) => {
     });
 
     const newEntry = await entry.save();
+    console.log(`Created new leaderboard entry for ${name}: ${newEntry._id}`);
+
     res.status(201).json(newEntry);
   } catch (error) {
     console.error('Error adding leaderboard entry:', error);

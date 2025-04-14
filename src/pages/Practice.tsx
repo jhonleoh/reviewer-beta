@@ -561,42 +561,64 @@ const Practice = () => {
 
   const scoreData = calculateScore();
 
-  // Add to leaderboard when quiz is completed - fixed to prevent infinite loop
+  // Add to leaderboard when quiz is completed - with robust duplicate prevention
   useEffect(() => {
     let isMounted = true;
+    let addEntryInProgress = false;
+
     const addEntryToLeaderboard = async () => {
-      // Only proceed if we have all data and haven't already added the entry
-      if (quizCompleted && studentName && !leaderboardEntryAdded) {
-        setIsAddingToLeaderboard(true);
-        try {
-          // Only add if the component is still mounted
+      // Guard clauses to strictly control when we add entries
+      if (!quizCompleted || !studentName || leaderboardEntryAdded || addEntryInProgress) {
+        return;
+      }
+
+      // Set flags to prevent duplicate execution
+      addEntryInProgress = true;
+      setIsAddingToLeaderboard(true);
+
+      try {
+        console.log(`Adding entry for ${studentName} on subject ${subject.id} with score ${scoreData.score}`);
+
+        // Only proceed if the component is still mounted
+        if (isMounted) {
+          await addLeaderboardEntry({
+            name: studentName,
+            subjectId: subject.id,
+            score: scoreData.score,
+            totalQuestions: scoreData.total,
+            percentage: scoreData.percentage
+          });
+
+          // Set flag that we've added the entry to prevent duplicate submissions
           if (isMounted) {
-            await addLeaderboardEntry({
-              name: studentName,
-              subjectId: subject.id,
-              score: scoreData.score,
-              totalQuestions: scoreData.total,
-              percentage: scoreData.percentage
-            });
-            // Set flag that we've added the entry to prevent duplicate submissions
-            if (isMounted) setLeaderboardEntryAdded(true);
+            console.log('Successfully added entry to leaderboard');
+            setLeaderboardEntryAdded(true);
           }
-        } catch (error) {
-          console.error("Error adding entry to leaderboard:", error);
-          // We still mark it as added to prevent multiple attempts
-          if (isMounted) setLeaderboardEntryAdded(true);
-        } finally {
-          if (isMounted) setIsAddingToLeaderboard(false);
         }
+      } catch (error) {
+        console.error("Error adding entry to leaderboard:", error);
+        // We still mark it as added to prevent multiple attempts
+        if (isMounted) {
+          console.log('Marking entry as added despite error');
+          setLeaderboardEntryAdded(true);
+        }
+      } finally {
+        if (isMounted) {
+          setIsAddingToLeaderboard(false);
+        }
+        addEntryInProgress = false;
       }
     };
 
-    // Only run once when quiz is completed
-    if (quizCompleted && studentName && !leaderboardEntryAdded) {
-      addEntryToLeaderboard();
+    // Use a small delay to ensure state is settled before adding to leaderboard
+    if (quizCompleted && studentName && !leaderboardEntryAdded && !addEntryInProgress) {
+      const timeoutId = setTimeout(addEntryToLeaderboard, 300);
+      return () => {
+        clearTimeout(timeoutId);
+        isMounted = false;
+      };
     }
 
-    // Cleanup function to prevent state updates after unmount
     return () => {
       isMounted = false;
     };
