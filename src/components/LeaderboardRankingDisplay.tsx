@@ -25,6 +25,7 @@ const LeaderboardRankingDisplay = ({
   const [topScorers, setTopScorers] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchFailed, setFetchFailed] = useState(false);
+  const [fetchAttempted, setFetchAttempted] = useState(false);
 
   // Use a more direct approach to avoid infinite loading
   useEffect(() => {
@@ -37,43 +38,54 @@ const LeaderboardRankingDisplay = ({
         setFetchFailed(true);
         setIsLoading(false);
       }
-    }, 5000); // 5 second timeout
+    }, 3000); // 3 second timeout (reduced from 5)
 
-    // Check if the student name exists in our current leaderboard state
-    const findRankLocally = () => {
-      // Only use this if we have some entries and the fetching failed
-      if (state.entries.length > 0 && fetchFailed) {
-        console.log('Using local ranking calculation');
-
-        // Filter entries by subject
-        const subjectEntries = state.entries.filter(entry => entry.subjectId === subjectId);
-
-        // Sort by percentage descending
-        const sortedEntries = [...subjectEntries].sort(
-          (a, b) => Number(b.percentage) - Number(a.percentage)
-        );
-
-        // Find student's position
-        const userEntryIndex = sortedEntries.findIndex(
-          entry => entry.name.toLowerCase() === studentName.toLowerCase()
-        );
-
-        // Set ranking data
-        setRanking({
-          rank: userEntryIndex === -1 ? 0 : userEntryIndex + 1,
-          total: sortedEntries.length
-        });
-
-        // Set top scorers
-        setTopScorers(sortedEntries.slice(0, 3));
-      }
+    return () => {
+      isMounted = false;
+      clearTimeout(timeoutId);
     };
+  }, [isLoading]);
+
+  // Find ranking locally when needed
+  const findRankLocally = () => {
+    // Only use this if we have some entries and the fetching failed
+    if (state.entries.length > 0 && (fetchFailed || !fetchAttempted)) {
+      console.log('Using local ranking calculation');
+
+      // Filter entries by subject
+      const subjectEntries = state.entries.filter(entry => entry.subjectId === subjectId);
+
+      // Sort by percentage descending
+      const sortedEntries = [...subjectEntries].sort(
+        (a, b) => Number(b.percentage) - Number(a.percentage)
+      );
+
+      // Find student's position
+      const userEntryIndex = sortedEntries.findIndex(
+        entry => entry.name.toLowerCase() === studentName.toLowerCase()
+      );
+
+      // Set ranking data
+      setRanking({
+        rank: userEntryIndex === -1 ? 0 : userEntryIndex + 1,
+        total: sortedEntries.length
+      });
+
+      // Set top scorers
+      setTopScorers(sortedEntries.slice(0, 3));
+    }
+  };
+
+  // Fetch data effect
+  useEffect(() => {
+    let isMounted = true;
 
     const fetchData = async () => {
-      if (!isMounted || !studentName) return;
+      if (!isMounted || !studentName || fetchAttempted) return;
 
       setIsLoading(true);
       setFetchFailed(false);
+      setFetchAttempted(true);
 
       try {
         // Try to get user ranking first
@@ -104,16 +116,15 @@ const LeaderboardRankingDisplay = ({
       }
     };
 
-    if (studentName && subjectId) {
+    if (studentName && subjectId && !fetchAttempted) {
       // Add a small delay to allow the leaderboard context to update first
       setTimeout(fetchData, 500);
     }
 
     return () => {
       isMounted = false;
-      clearTimeout(timeoutId);
     };
-  }, [studentName, subjectId, getUserRanking, getEntriesBySubject, state.entries, fetchFailed]);
+  }, [studentName, subjectId, getUserRanking, getEntriesBySubject, state.entries, fetchFailed, fetchAttempted]);
 
   const getRankEmoji = () => {
     if (ranking.rank === 1) return "🏆";
@@ -131,14 +142,31 @@ const LeaderboardRankingDisplay = ({
     return "Keep practicing to improve your ranking!";
   };
 
-  // Show a simple view if loading takes too long
+  // Immediately show an interim message while loading
   if (isLoading) {
     return (
-      <div className="flex justify-center py-6 text-center">
-        <div className="flex flex-col items-center">
-          <Loader2 className="mb-2 h-8 w-8 animate-spin text-primary" />
-          <p>Loading ranking data...</p>
+      <div className="space-y-4 pt-4 text-center">
+        <div className="rounded-lg bg-primary/10 p-4">
+          <div className="flex items-center justify-center">
+            <Trophy className="h-8 w-8 text-yellow-500 mr-2" />
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          </div>
+          <h3 className="mt-2 text-xl font-bold">
+            Your Score: {score} / {total} ({percentage}%)
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Your score has been recorded! Getting your ranking...
+          </p>
         </div>
+
+        <Button
+          variant="outline"
+          className="mt-4 w-full"
+          onClick={() => navigate("/leaderboard")}
+        >
+          <span>View Full Leaderboard</span>
+          <ArrowUpRight className="ml-2 h-4 w-4" />
+        </Button>
       </div>
     );
   }
@@ -155,7 +183,7 @@ const LeaderboardRankingDisplay = ({
             Your Score: {score} / {total} ({percentage}%)
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Your score has been recorded!
+            Your score has been recorded! Check the leaderboard to see how you rank.
           </p>
         </div>
 

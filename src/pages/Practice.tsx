@@ -597,7 +597,7 @@ const Practice = () => {
         }
       } catch (error) {
         console.error("Error adding entry to leaderboard:", error);
-        // We still mark it as added to prevent multiple attempts
+        // We still mark it as added to prevent multiple attempts and get out of loading state
         if (isMounted) {
           console.log('Marking entry as added despite error');
           setLeaderboardEntryAdded(true);
@@ -613,8 +613,19 @@ const Practice = () => {
     // Use a small delay to ensure state is settled before adding to leaderboard
     if (quizCompleted && studentName && !leaderboardEntryAdded && !addEntryInProgress) {
       const timeoutId = setTimeout(addEntryToLeaderboard, 300);
+
+      // Add a failsafe timeout to ensure we never stay in loading state indefinitely
+      const failsafeTimeoutId = setTimeout(() => {
+        if (isMounted && isAddingToLeaderboard) {
+          console.log('Failsafe timeout triggered - forcing completion of leaderboard submission');
+          setIsAddingToLeaderboard(false);
+          setLeaderboardEntryAdded(true);
+        }
+      }, 8000); // 8 seconds timeout
+
       return () => {
         clearTimeout(timeoutId);
+        clearTimeout(failsafeTimeoutId);
         isMounted = false;
       };
     }
@@ -715,8 +726,8 @@ const Practice = () => {
                 : "Keep practicing to improve your score."}
             </p>
 
-            {/* Leaderboard ranking display */}
-            {studentName && leaderboardEntryAdded && (
+            {/* Always show leaderboard ranking display if we have a student name */}
+            {studentName && (
               <LeaderboardRankingDisplay
                 studentName={studentName}
                 subjectId={subject.id}
@@ -724,16 +735,6 @@ const Practice = () => {
                 total={scoreData.total}
                 percentage={scoreData.percentage}
               />
-            )}
-
-            {/* Loading indicator while adding to leaderboard */}
-            {studentName && isAddingToLeaderboard && (
-              <div className="mt-4 flex justify-center">
-                <div className="flex flex-col items-center">
-                  <div className="mb-2 text-sm">Recording your score...</div>
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
-                </div>
-              </div>
             )}
           </div>
           <DialogFooter className="flex sm:justify-center">
