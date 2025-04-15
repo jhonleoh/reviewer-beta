@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { ArrowLeft, ChevronLeft, ChevronRight, Rotate3D } from "lucide-react";
 
 import { getSubjectById } from "@/data/subjects";
 import { getFlashcardSetBySubjectId } from "@/data/flashcards";
@@ -40,15 +41,16 @@ const Flashcards = () => {
   // If no subject or flashcard set is found
   if (!subject || !flashcardSet) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto px-3 py-4 md:px-4 md:py-6">
         <Alert variant="destructive">
           <AlertTitle>Flashcards Not Found</AlertTitle>
-          <AlertDescription>
+          <AlertDescription className="text-xs md:text-sm">
             The requested flashcard set could not be found. Please select a valid subject.
           </AlertDescription>
         </Alert>
         <Button
           className="mt-4"
+          size="sm"
           onClick={() => navigate("/")}
         >
           Return to Portal
@@ -96,86 +98,129 @@ const Flashcards = () => {
     }
   };
 
+  const isCompleted = Object.keys(completedCards).length === flashcardSet.cards.length;
+
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="mb-6 flex items-center justify-between">
+    <div className="container mx-auto px-3 py-4 md:px-4 md:py-6">
+      <div className="mb-4 flex items-center justify-between md:mb-6">
         <div className="flex items-center">
           <Button
             variant="outline"
             size="sm"
             onClick={() => navigate(`/subject/${subject.id}`)}
-            className="mr-4"
+            className="mr-3 h-8 w-8 p-0 md:mr-4 md:h-9 md:w-auto md:px-3"
           >
-            ← Back
+            <ArrowLeft className="h-4 w-4" />
+            <span className="sr-only md:not-sr-only md:ml-2">Back</span>
           </Button>
           <div>
-            <h1 className="text-2xl font-bold">{flashcardSet.title}</h1>
-            <p className="text-muted-foreground">{subject.title}</p>
+            <h1 className="text-lg font-bold md:text-2xl">{flashcardSet.title}</h1>
+            <p className="text-xs text-muted-foreground md:text-sm">{subject.title}</p>
           </div>
         </div>
-        <Badge variant="outline" className="text-sm">
+        <Badge variant="outline" className="text-xs md:text-sm">
           Card {currentCardIndex + 1} of {flashcardSet.cards.length}
         </Badge>
       </div>
 
       <Progress
         value={progress}
-        className="mb-6 h-2"
+        className="mb-4 h-1.5 md:mb-6 md:h-2"
       />
 
-      <div className="mx-auto max-w-xl">
-        <div className="card-flip-container">
-          <div
-            className={`card-flip ${isFlipped ? 'flipped' : ''}`}
-            onClick={flipCard}
-          >
-            {/* Card Front */}
-            <div className="card-front rounded-xl bg-card text-card-foreground shadow-md">
-              <div className="flex min-h-[400px] flex-col items-center justify-center p-6">
-                <p className="text-center text-lg">
-                  {currentCard.front}
-                </p>
-                <p className="mt-8 text-sm text-muted-foreground">
-                  (Click to reveal answer)
-                </p>
-              </div>
+      {isCompleted && (
+        <Alert className="mb-4 md:mb-6">
+          <AlertTitle className="text-sm md:text-base">Great job!</AlertTitle>
+          <AlertDescription className="text-xs md:text-sm">
+            You've completed all the flashcards. Feel free to continue reviewing or return to the subject.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <div className="mb-4 md:mb-6">
+        <Card
+          className={`min-h-[250px] md:min-h-[300px] cursor-pointer transform transition-all duration-200 ${
+            isFlipped ? "bg-primary/5" : ""
+          }`}
+          onClick={flipCard}
+        >
+          <CardContent className="flex h-full flex-col items-center justify-center p-3 text-center md:p-6">
+            <div className="absolute right-3 top-3 text-muted-foreground/50 md:right-6 md:top-6">
+              <Rotate3D className="h-4 w-4 md:h-5 md:w-5" />
             </div>
 
-            {/* Card Back */}
-            <div className="card-back rounded-xl bg-card text-card-foreground shadow-md">
-              <div className="flex min-h-[400px] flex-col items-center justify-center p-6">
-                <div className="whitespace-pre-line text-center">
+            {isFlipped ? (
+              <>
+                <h3 className="mb-2 text-sm font-medium uppercase tracking-wide text-muted-foreground md:text-base">
+                  Answer
+                </h3>
+                <div className="text-base md:text-lg">
                   {currentCard.back}
                 </div>
-                <p className="mt-8 text-sm text-muted-foreground">
-                  (Click to return to question)
-                </p>
-              </div>
+              </>
+            ) : (
+              <>
+                <h3 className="mb-2 text-sm font-medium uppercase tracking-wide text-muted-foreground md:text-base">
+                  Question
+                </h3>
+                <div className="text-base font-medium md:text-xl">
+                  {currentCard.front}
+                </div>
+              </>
+            )}
+
+            <div className="mt-6 text-xs text-muted-foreground md:text-sm">
+              {isFlipped ? "Tap to see question" : "Tap to see answer"}
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </div>
 
-      <div className="mt-6 flex justify-between">
+      <div className="flex justify-between gap-2 md:gap-4">
         <Button
+          variant="outline"
+          size="sm"
           onClick={prevCard}
           disabled={currentCardIndex === 0}
-          variant="outline"
+          className="flex-1 text-xs md:text-sm"
         >
-          Previous Card
+          <ChevronLeft className="mr-1 h-4 w-4 md:mr-2" />
+          Previous
         </Button>
+
         <Button
-          onClick={nextCard}
+          variant="outline"
+          size="sm"
+          onClick={flipCard}
+          className="flex-1 text-xs md:text-sm"
         >
-          {currentCardIndex === flashcardSet.cards.length - 1 ? "Finish" : "Next Card"}
+          <Rotate3D className="mr-1 h-4 w-4 md:mr-2" />
+          Flip Card
+        </Button>
+
+        <Button
+          size="sm"
+          onClick={nextCard}
+          disabled={currentCardIndex === flashcardSet.cards.length - 1 && isCompleted}
+          className="flex-1 text-xs md:text-sm"
+        >
+          {currentCardIndex === flashcardSet.cards.length - 1 ? "Finish" : "Next"}
+          <ChevronRight className="ml-1 h-4 w-4 md:ml-2" />
         </Button>
       </div>
 
-      <div className="mt-8 text-center">
-        <p className="text-muted-foreground">
-          {Object.keys(completedCards).length} of {flashcardSet.cards.length} cards studied
-        </p>
-      </div>
+      {currentCardIndex === flashcardSet.cards.length - 1 && (
+        <div className="mt-4 text-center md:mt-6">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => navigate(`/subject/${subject.id}`)}
+            className="text-xs md:text-sm"
+          >
+            Return to Subject
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

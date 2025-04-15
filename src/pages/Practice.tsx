@@ -14,6 +14,7 @@ import { encodeData, decodeData } from "@/utils/dataProtection";
 import { useLeaderboard } from "@/context/LeaderboardContext";
 import StudentNamePrompt from "@/components/StudentNamePrompt";
 import LeaderboardRankingDisplay from "@/components/LeaderboardRankingDisplay";
+import { ArrowLeft } from "lucide-react"; // Assuming you're using lucide-react for icons
 
 // Helper function to check if answers match regardless of order
 const checkAnswersIgnoreOrder = (userAnswer: string, correctAnswer: string): boolean => {
@@ -93,7 +94,7 @@ const checkEnumerationAnswer = (
   );
 };
 
-// Component to render the appropriate question type
+// Update the start of the QuestionRenderer component to make it more mobile-friendly
 const QuestionRenderer = ({
   question,
   userAnswer,
@@ -176,8 +177,8 @@ const QuestionRenderer = ({
   switch (question.type) {
     case QuestionType.MULTIPLE_CHOICE:
       return (
-        <div className="space-y-3">
-          <h3 className="text-lg font-medium">{question.question}</h3>
+        <div className="space-y-2 md:space-y-3">
+          <h3 className="text-base font-medium md:text-lg">{question.question}</h3>
           <div className="space-y-2">
             {question.options.map((option, index) => (
               <Button
@@ -191,13 +192,13 @@ const QuestionRenderer = ({
                       : "secondary"
                     : "outline"
                 }
-                className={`w-full justify-start py-6 text-left ${
+                className={`w-full justify-start px-3 py-3 text-left text-xs md:px-4 md:py-4 md:text-sm ${
                   isSubmitted && question.correctAnswer === index && "border-2 border-green-500"
                 }`}
                 onClick={() => !isSubmitted && setUserAnswer(index)}
                 disabled={isSubmitted}
               >
-                <span className="mr-2 flex h-6 w-6 items-center justify-center rounded-full border">
+                <span className="mr-2 flex h-5 w-5 items-center justify-center rounded-full border text-xs md:h-6 md:w-6 md:text-sm">
                   {String.fromCharCode(65 + index)}
                 </span>
                 {option}
@@ -205,11 +206,11 @@ const QuestionRenderer = ({
             ))}
           </div>
           {isSubmitted && (
-            <div className={`mt-3 rounded-md p-3 ${isCorrect() ? "bg-green-100" : "bg-red-100"}`}>
-              <p className={`font-medium ${isCorrect() ? "text-green-700" : "text-red-700"}`}>
+            <div className={`mt-2 rounded-md p-3 ${isCorrect() ? "bg-green-100" : "bg-red-100"}`}>
+              <p className={`text-xs font-medium md:text-sm ${isCorrect() ? "text-green-700" : "text-red-700"}`}>
                 {isCorrect() ? "Correct!" : "Incorrect"}
               </p>
-              {question.explanation && <p className="mt-1 text-sm">{question.explanation}</p>}
+              {question.explanation && <p className="mt-1 text-xs md:text-sm">{question.explanation}</p>}
             </div>
           )}
         </div>
@@ -217,9 +218,9 @@ const QuestionRenderer = ({
 
     case QuestionType.TRUE_FALSE:
       return (
-        <div className="space-y-3">
-          <h3 className="text-lg font-medium">{question.question}</h3>
-          <div className="flex gap-3">
+        <div className="space-y-2 md:space-y-3">
+          <h3 className="text-base font-medium md:text-lg">{question.question}</h3>
+          <div className="flex gap-2">
             <Button
               variant={
                 userAnswer === true
@@ -230,7 +231,7 @@ const QuestionRenderer = ({
                     : "secondary"
                   : "outline"
               }
-              className={`flex-1 ${
+              className={`flex-1 text-xs md:text-sm ${
                 isSubmitted && question.correctAnswer === true && "border-2 border-green-500"
               }`}
               onClick={() => !isSubmitted && setUserAnswer(true)}
@@ -258,11 +259,11 @@ const QuestionRenderer = ({
             </Button>
           </div>
           {isSubmitted && (
-            <div className={`mt-3 rounded-md p-3 ${isCorrect() ? "bg-green-100" : "bg-red-100"}`}>
-              <p className={`font-medium ${isCorrect() ? "text-green-700" : "text-red-700"}`}>
+            <div className={`mt-2 rounded-md p-3 ${isCorrect() ? "bg-green-100" : "bg-red-100"}`}>
+              <p className={`text-xs font-medium md:text-sm ${isCorrect() ? "text-green-700" : "text-red-700"}`}>
                 {isCorrect() ? "Correct!" : "Incorrect"}
               </p>
-              {question.explanation && <p className="mt-1 text-sm">{question.explanation}</p>}
+              {question.explanation && <p className="mt-1 text-xs md:text-sm">{question.explanation}</p>}
             </div>
           )}
         </div>
@@ -270,10 +271,10 @@ const QuestionRenderer = ({
 
     case QuestionType.QUESTION_ANSWER:
       return (
-        <div className="space-y-3">
-          <h3 className="text-lg font-medium">{question.question}</h3>
+        <div className="space-y-2 md:space-y-3">
+          <h3 className="text-base font-medium md:text-lg">{question.question}</h3>
           {question.ignoreOrder && (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs text-muted-foreground md:text-sm">
               Note: The order of words in your answer doesn't matter.
             </p>
           )}
@@ -282,7 +283,7 @@ const QuestionRenderer = ({
               type="text"
               value={typeof userAnswer === 'string' ? userAnswer : ''}
               onChange={(e) => !isSubmitted && setUserAnswer(e.target.value)}
-              className={`w-full rounded-md border p-2 ${
+              className={`w-full rounded-md border p-2 text-xs md:text-sm ${
                 isSubmitted
                   ? isCorrect()
                     ? "border-green-500 bg-green-50"
@@ -294,14 +295,14 @@ const QuestionRenderer = ({
             />
           </div>
           {isSubmitted && (
-            <div className={`mt-3 rounded-md p-3 ${isCorrect() ? "bg-green-100" : "bg-red-100"}`}>
-              <p className={`font-medium ${isCorrect() ? "text-green-700" : "text-red-700"}`}>
+            <div className={`mt-2 rounded-md p-3 ${isCorrect() ? "bg-green-100" : "bg-red-100"}`}>
+              <p className={`text-xs font-medium md:text-sm ${isCorrect() ? "text-green-700" : "text-red-700"}`}>
                 {isCorrect() ? "Correct!" : "Incorrect"}
               </p>
-              <p className="mt-1 text-sm">
+              <p className="mt-1 text-xs md:text-sm">
                 Correct answer: <span className="font-medium">{question.correctAnswer}</span>
               </p>
-              {question.explanation && <p className="mt-1 text-sm">{question.explanation}</p>}
+              {question.explanation && <p className="mt-1 text-xs md:text-sm">{question.explanation}</p>}
             </div>
           )}
         </div>
@@ -309,10 +310,10 @@ const QuestionRenderer = ({
 
     case QuestionType.ENUMERATION:
       return (
-        <div className="space-y-3">
-          <h3 className="text-lg font-medium">{question.question}</h3>
+        <div className="space-y-2 md:space-y-3">
+          <h3 className="text-base font-medium md:text-lg">{question.question}</h3>
           {question.ignoreOrder && (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs text-muted-foreground md:text-sm">
               Note: The order of your answers doesn't matter.
             </p>
           )}
@@ -323,7 +324,7 @@ const QuestionRenderer = ({
                   type="text"
                   value={currentEnumItem}
                   onChange={(e) => setCurrentEnumItem(e.target.value)}
-                  className="flex-1 rounded-md border border-gray-300 p-2"
+                  className="flex-1 rounded-md border border-gray-300 p-2 text-xs md:text-sm"
                   placeholder="Type an item and press Add or Enter"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && currentEnumItem.trim()) {
@@ -335,26 +336,29 @@ const QuestionRenderer = ({
                 <Button
                   onClick={addEnumItem}
                   disabled={!currentEnumItem.trim()}
+                  size="sm"
+                  className="text-xs md:text-sm"
                 >
                   Add
                 </Button>
               </div>
 
-              <div className="rounded-md border p-4">
-                <h4 className="mb-2 font-medium">Your Answers:</h4>
+              <div className="rounded-md border p-3 md:p-4">
+                <h4 className="mb-2 text-xs font-medium md:text-sm">Your Answers:</h4>
                 {enumItems.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No items added yet.</p>
+                  <p className="text-xs text-muted-foreground md:text-sm">No items added yet.</p>
                 ) : (
-                  <ul className="space-y-2">
+                  <ul className="space-y-1 md:space-y-2">
                     {enumItems.map((item, index) => (
-                      <li key={`enum-${index}`} className="flex items-center justify-between">
+                      <li key={`enum-${index}`} className="flex items-center justify-between text-xs md:text-sm">
                         <span className="flex items-center">
-                          <span className="mr-2 text-sm font-medium">{index + 1}.</span>
+                          <span className="mr-1 text-xs font-medium md:mr-2 md:text-sm">{index + 1}.</span>
                           {item}
                         </span>
                         <Button
                           variant="outline"
                           size="sm"
+                          className="h-6 px-2 py-0 text-xs"
                           onClick={() => removeEnumItem(index)}
                         >
                           Remove
@@ -367,28 +371,28 @@ const QuestionRenderer = ({
             </div>
           ) : (
             <div>
-              <div className="rounded-md border p-4">
-                <h4 className="mb-2 font-medium">Your Answers:</h4>
-                <ol className="ml-5 list-decimal space-y-1">
+              <div className="rounded-md border p-3 md:p-4">
+                <h4 className="mb-1 text-xs font-medium md:mb-2 md:text-sm">Your Answers:</h4>
+                <ol className="ml-4 list-decimal space-y-1 text-xs md:ml-5 md:text-sm">
                   {enumItems.map((item, index) => (
                     <li key={`enum-result-${index}`}>{item}</li>
                   ))}
                 </ol>
               </div>
 
-              <div className={`mt-3 rounded-md p-3 ${isCorrect() ? "bg-green-100" : "bg-red-100"}`}>
-                <p className={`font-medium ${isCorrect() ? "text-green-700" : "text-red-700"}`}>
+              <div className={`mt-2 rounded-md p-3 ${isCorrect() ? "bg-green-100" : "bg-red-100"}`}>
+                <p className={`text-xs font-medium md:text-sm ${isCorrect() ? "text-green-700" : "text-red-700"}`}>
                   {isCorrect() ? "Correct!" : "Incorrect"}
                 </p>
-                <div className="mt-1 text-sm">
+                <div className="mt-1 text-xs md:text-sm">
                   <p className="font-medium">Correct answers:</p>
-                  <ol className="ml-5 list-decimal space-y-1">
+                  <ol className="ml-4 list-decimal space-y-1 md:ml-5">
                     {question.correctAnswers.map((answer, index) => (
                       <li key={`correct-${index}`}>{answer}</li>
                     ))}
                   </ol>
                 </div>
-                {question.explanation && <p className="mt-2 text-sm">{question.explanation}</p>}
+                {question.explanation && <p className="mt-2 text-xs md:text-sm">{question.explanation}</p>}
               </div>
             </div>
           )}
@@ -396,7 +400,7 @@ const QuestionRenderer = ({
       );
 
     default:
-      return <p>Unknown question type</p>;
+      return <p className="text-xs md:text-sm">Unknown question type</p>;
   }
 };
 
@@ -561,7 +565,7 @@ const Practice = () => {
 
   const scoreData = calculateScore();
 
-  // Add to leaderboard when quiz is completed - with robust duplicate prevention
+  // Add to leaderboard when quiz is completed - with robust duplicate prevention and improved loading states
   useEffect(() => {
     let isMounted = true;
     let addEntryInProgress = false;
@@ -597,7 +601,7 @@ const Practice = () => {
         }
       } catch (error) {
         console.error("Error adding entry to leaderboard:", error);
-        // We still mark it as added to prevent multiple attempts and get out of loading state
+        // We still mark it as added to prevent multiple attempts
         if (isMounted) {
           console.log('Marking entry as added despite error');
           setLeaderboardEntryAdded(true);
@@ -613,19 +617,24 @@ const Practice = () => {
     // Use a small delay to ensure state is settled before adding to leaderboard
     if (quizCompleted && studentName && !leaderboardEntryAdded && !addEntryInProgress) {
       const timeoutId = setTimeout(addEntryToLeaderboard, 300);
+      return () => {
+        clearTimeout(timeoutId);
+        isMounted = false;
+      };
+    }
 
-      // Add a failsafe timeout to ensure we never stay in loading state indefinitely
-      const failsafeTimeoutId = setTimeout(() => {
+    // Add a timeout to force resolve the loading state in case of any hang
+    if (isAddingToLeaderboard && !leaderboardEntryAdded) {
+      const forceResolveTimeout = setTimeout(() => {
         if (isMounted && isAddingToLeaderboard) {
-          console.log('Failsafe timeout triggered - forcing completion of leaderboard submission');
+          console.log('Force resolving loading state after timeout');
           setIsAddingToLeaderboard(false);
           setLeaderboardEntryAdded(true);
         }
-      }, 8000); // 8 seconds timeout
+      }, 3000); // Force resolve after 3 seconds
 
       return () => {
-        clearTimeout(timeoutId);
-        clearTimeout(failsafeTimeoutId);
+        clearTimeout(forceResolveTimeout);
         isMounted = false;
       };
     }
@@ -633,7 +642,7 @@ const Practice = () => {
     return () => {
       isMounted = false;
     };
-  }, [quizCompleted, studentName, leaderboardEntryAdded, addLeaderboardEntry, subject.id, scoreData]);
+  }, [quizCompleted, studentName, leaderboardEntryAdded, isAddingToLeaderboard, addLeaderboardEntry, subject.id, scoreData]);
 
   // Determine if the current answer is valid for submission
   const isCurrentAnswerValid = () => {
@@ -649,7 +658,7 @@ const Practice = () => {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="container mx-auto px-3 py-4 md:px-4 md:py-6">
       {/* Student name prompt */}
       <StudentNamePrompt
         open={showNamePrompt}
@@ -658,30 +667,31 @@ const Practice = () => {
         subjectTitle={subject.title}
       />
 
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-4 flex items-center justify-between md:mb-6">
         <div className="flex items-center">
           <Button
             variant="outline"
             size="sm"
             onClick={() => navigate(`/subject/${subject.id}`)}
-            className="mr-4"
+            className="mr-3 h-8 w-8 p-0 md:mr-4 md:h-9 md:w-auto md:px-3"
           >
-            ← Back
+            <ArrowLeft className="h-4 w-4" />
+            <span className="sr-only md:not-sr-only md:ml-2">Back</span>
           </Button>
           <div>
-            <h1 className="text-2xl font-bold">{practiceSet.title}</h1>
-            <p className="text-muted-foreground">{subject.title}</p>
+            <h1 className="text-lg font-bold md:text-2xl">{practiceSet.title}</h1>
+            <p className="text-xs text-muted-foreground md:text-sm">{subject.title}</p>
           </div>
         </div>
-        <Badge variant="outline" className="text-sm">
+        <Badge variant="outline" className="text-xs md:text-sm">
           Question {currentQuestionIndex + 1} of {practiceSet.questions.length}
         </Badge>
       </div>
 
-      <Progress value={progress} className="mb-6 h-2" />
+      <Progress value={progress} className="mb-4 h-1.5 md:mb-6 md:h-2" />
 
-      <Card className="mb-6">
-        <CardContent className="p-6">
+      <Card className="mb-4 md:mb-6">
+        <CardContent className="p-3 md:p-6">
           {currentQuestion && (
             <QuestionRenderer
               question={currentQuestion}
@@ -691,53 +701,71 @@ const Practice = () => {
             />
           )}
         </CardContent>
-        <CardFooter className="flex justify-between border-t p-4">
+        <CardFooter className="flex justify-between border-t p-3 md:p-4">
           {!isSubmitted ? (
             <Button
               onClick={handleSubmit}
               disabled={!isCurrentAnswerValid()}
+              size="sm"
+              className="w-full text-xs md:w-auto md:text-sm"
             >
               Submit Answer
             </Button>
           ) : (
-            <Button onClick={handleNext}>
+            <Button
+              onClick={handleNext}
+              size="sm"
+              className="w-full text-xs md:w-auto md:text-sm"
+            >
               {currentQuestionIndex < practiceSet.questions.length - 1 ? "Next Question" : "See Results"}
             </Button>
           )}
         </CardFooter>
       </Card>
 
-      {/* Results Dialog */}
+      {/* Results Dialog - Improved for better responsive sizing */}
       <Dialog open={showResults} onOpenChange={setShowResults}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-center text-2xl">Practice Results</DialogTitle>
+        <DialogContent className="max-h-[90vh] w-[90vw] max-w-lg overflow-y-auto p-4 md:p-6">
+          <DialogHeader className="pb-2">
+            <DialogTitle className="text-center text-xl md:text-2xl">Practice Results</DialogTitle>
           </DialogHeader>
-          <div className="py-4 text-center">
-            <div className="mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-primary/10">
-              <span className="text-3xl font-bold text-primary">{scoreData.percentage}%</span>
+          <div className="py-2 text-center">
+            <div className="mx-auto mb-3 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 md:h-24 md:w-24">
+              <span className="text-2xl font-bold text-primary md:text-3xl">{scoreData.percentage}%</span>
             </div>
-            <p className="mb-2 text-xl font-medium">
+            <p className="mb-2 text-lg font-medium md:text-xl">
               You scored {scoreData.score} out of {scoreData.total}
             </p>
-            <p className="text-muted-foreground">
+            <p className="text-sm text-muted-foreground md:text-base">
               {scoreData.percentage >= 70
                 ? "Great job! You've mastered this subject."
                 : "Keep practicing to improve your score."}
             </p>
 
-            {/* Always show leaderboard ranking display if we have a student name */}
+            {/* Show Leaderboard ranking display as soon as possible */}
             {studentName && (
-              <LeaderboardRankingDisplay
-                studentName={studentName}
-                subjectId={subject.id}
-                score={scoreData.score}
-                total={scoreData.total}
-                percentage={scoreData.percentage}
-              />
+              <div className="mt-2 max-h-[50vh] overflow-y-auto">
+                <LeaderboardRankingDisplay
+                  studentName={studentName}
+                  subjectId={subject.id}
+                  score={scoreData.score}
+                  total={scoreData.total}
+                  percentage={scoreData.percentage}
+                />
+              </div>
+            )}
+
+            {/* Loading indicator only if we haven't recorded the entry yet and loading is in progress */}
+            {studentName && isAddingToLeaderboard && !leaderboardEntryAdded && (
+              <div className="mt-3 flex justify-center">
+                <div className="flex flex-col items-center">
+                  <div className="mb-1 text-sm">Updating leaderboard...</div>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+                </div>
+              </div>
             )}
           </div>
-          <DialogFooter className="flex sm:justify-center">
+          <DialogFooter className="mt-2 flex sm:justify-center">
             <Button
               onClick={() => {
                 setShowResults(false);

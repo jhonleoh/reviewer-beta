@@ -16,12 +16,16 @@ const Layout = ({ children }: LayoutProps) => {
       <Header />
 
       {/* News ticker announcements displayed below header */}
-      <Announcements types={[AnnouncementType.NEWS_TICKER]} />
+      <div className="w-full overflow-hidden">
+        <Announcements types={[AnnouncementType.NEWS_TICKER]} />
+      </div>
 
       {/* Message box announcements displayed below news ticker */}
-      <Announcements types={[AnnouncementType.MESSAGE_BOX]} />
+      <div className="px-2 md:px-0">
+        <Announcements types={[AnnouncementType.MESSAGE_BOX]} />
+      </div>
 
-      <main className="flex-1 bg-background py-8">{children}</main>
+      <main className="flex-1 bg-background py-4 md:py-8">{children}</main>
 
       <Footer />
 

@@ -9,11 +9,15 @@ export const API_ENDPOINTS = {
   LEADERBOARD: {
     GET_ALL: `${API_BASE_URL}/leaderboard`,
     GET_BY_SUBJECT: (subjectId: string) => `${API_BASE_URL}/leaderboard/subject/${subjectId}`,
-    GET_TOP: (limit: number = 10) => `${API_BASE_URL}/leaderboard/top/${limit}`,
+    GET_TOP: (limit = 10) => `${API_BASE_URL}/leaderboard/top/${limit}`,
     GET_RANKING: (name: string, subjectId?: string) => {
       const baseUrl = `${API_BASE_URL}/leaderboard/ranking/${encodeURIComponent(name)}`;
       return subjectId ? `${baseUrl}?subjectId=${encodeURIComponent(subjectId)}` : baseUrl;
     },
+    GET_USER_HISTORY: (name: string, limit = 50) =>
+      `${API_BASE_URL}/leaderboard/history/${encodeURIComponent(name)}?limit=${limit}`,
+    GET_TOP_USERS: (limit = 10) =>
+      `${API_BASE_URL}/leaderboard/top-users/${limit}`,
     ADD_ENTRY: `${API_BASE_URL}/leaderboard`,
   },
 

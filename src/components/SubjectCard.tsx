@@ -34,17 +34,17 @@ const SubjectCard = ({ subject }: SubjectCardProps) => {
       <Card className={`overflow-hidden transition-all duration-200 hover:shadow-lg ${
         subject.archived ? 'bg-muted/40' : ''
       }`}>
-        <CardHeader className="relative bg-primary/10 pb-4">
-          <div className="flex items-center gap-2">
+        <CardHeader className="relative bg-primary/10 p-3 pb-3 md:p-4 md:pb-4">
+          <div className="flex items-center gap-1.5 md:gap-2">
             <Icon
               name={subject.icon}
-              className="h-6 w-6 text-primary"
+              className="h-5 w-5 text-primary md:h-6 md:w-6"
             />
-            <CardTitle>{subject.title}</CardTitle>
+            <CardTitle className="text-base md:text-lg">{subject.title}</CardTitle>
 
             {isPrivate && (
               <Lock
-                className="h-4 w-4 text-amber-500"
+                className="h-3.5 w-3.5 text-amber-500 md:h-4 md:w-4"
                 aria-label={hasAccess ? "Unlocked" : "Password Protected"}
               />
             )}
@@ -53,37 +53,39 @@ const SubjectCard = ({ subject }: SubjectCardProps) => {
           {subject.archived && (
             <Badge
               variant="secondary"
-              className="absolute right-4 top-4"
+              className="absolute right-3 top-3 text-xs md:right-4 md:top-4"
             >
               Archived
             </Badge>
           )}
         </CardHeader>
 
-        <CardContent className="pt-4">
-          <CardDescription className="text-base">
+        <CardContent className="p-3 pt-3 md:p-4 md:pt-4">
+          <CardDescription className="line-clamp-3 text-sm md:text-base">
             {subject.description}
           </CardDescription>
 
           {subject.archived && subject.archivedDate && (
-            <div className="mt-4 flex items-center gap-1 text-xs text-muted-foreground">
-              <Calendar className="h-3 w-3" />
+            <div className="mt-3 flex items-center gap-1 text-[10px] text-muted-foreground md:mt-4 md:text-xs">
+              <Calendar className="h-2.5 w-2.5 md:h-3 md:w-3" />
               <span>Archived on {subject.archivedDate}</span>
             </div>
           )}
 
           {isPrivate && (
-            <div className="mt-4 flex items-center gap-1 text-xs text-muted-foreground">
-              <Lock className="h-3 w-3" />
+            <div className="mt-3 flex items-center gap-1 text-[10px] text-muted-foreground md:mt-4 md:text-xs">
+              <Lock className="h-2.5 w-2.5 md:h-3 md:w-3" />
               <span>Password protected</span>
             </div>
           )}
         </CardContent>
 
-        <CardFooter className="flex justify-end gap-2 border-t bg-muted/30 p-4">
+        <CardFooter className="flex justify-end gap-2 border-t bg-muted/30 p-3 md:p-4">
           <Button
             variant="outline"
+            size="sm"
             onClick={handleViewSubject}
+            className="text-xs md:text-sm"
           >
             {isPrivate && !hasAccess ? "Unlock" : subject.archived ? "View" : "Start Review"}
           </Button>

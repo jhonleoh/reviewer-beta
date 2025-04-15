@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Trophy, Award, ArrowUpRight, Loader2 } from "lucide-react";
+import { Trophy, Award, ArrowUpRight, Loader2, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { useLeaderboard, type LeaderboardEntry } from "@/context/LeaderboardContext";
@@ -12,6 +12,14 @@ interface LeaderboardRankingDisplayProps {
   percentage: number;
 }
 
+// Extended ranking interface to include total points
+interface RankingInfo {
+  rank: number;
+  total: number;
+  totalPoints?: number;
+  totalQuestions?: number;
+}
+
 const LeaderboardRankingDisplay = ({
   studentName,
   subjectId,
@@ -21,36 +29,16 @@ const LeaderboardRankingDisplay = ({
 }: LeaderboardRankingDisplayProps) => {
   const navigate = useNavigate();
   const { getUserRanking, getEntriesBySubject, state } = useLeaderboard();
-  const [ranking, setRanking] = useState({ rank: 0, total: 0 });
+  const [ranking, setRanking] = useState<RankingInfo>({ rank: 0, total: 0 });
   const [topScorers, setTopScorers] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchFailed, setFetchFailed] = useState(false);
-  const [fetchAttempted, setFetchAttempted] = useState(false);
 
-  // Use a more direct approach to avoid infinite loading
+  // Immediately estimate ranking based on local state upon mounting
   useEffect(() => {
-    let isMounted = true;
-
-    // Set a timeout to prevent the loading state from lasting too long
-    const timeoutId = setTimeout(() => {
-      if (isMounted && isLoading) {
-        console.log('Ranking fetch timed out - using fallback data');
-        setFetchFailed(true);
-        setIsLoading(false);
-      }
-    }, 3000); // 3 second timeout (reduced from 5)
-
-    return () => {
-      isMounted = false;
-      clearTimeout(timeoutId);
-    };
-  }, [isLoading]);
-
-  // Find ranking locally when needed
-  const findRankLocally = () => {
-    // Only use this if we have some entries and the fetching failed
-    if (state.entries.length > 0 && (fetchFailed || !fetchAttempted)) {
-      console.log('Using local ranking calculation');
+    // Get immediate ranking estimation from cached state
+    const estimateLocalRanking = () => {
+      console.log('Calculating local ranking estimation');
 
       // Filter entries by subject
       const subjectEntries = state.entries.filter(entry => entry.subjectId === subjectId);
@@ -65,27 +53,66 @@ const LeaderboardRankingDisplay = ({
         entry => entry.name.toLowerCase() === studentName.toLowerCase()
       );
 
-      // Set ranking data
-      setRanking({
-        rank: userEntryIndex === -1 ? 0 : userEntryIndex + 1,
-        total: sortedEntries.length
+      // Calculate total points for this student
+      let totalPoints = 0;
+      let totalQuestions = 0;
+
+      // Find all entries for this student and calculate best score per subject
+      const userEntries = state.entries.filter(
+        entry => entry.name.toLowerCase() === studentName.toLowerCase()
+      );
+
+      // Group by subject and keep best score
+      const bestScoreBySubject: Record<string, LeaderboardEntry> = {};
+      userEntries.forEach(entry => {
+        if (!bestScoreBySubject[entry.subjectId] ||
+            entry.percentage > bestScoreBySubject[entry.subjectId].percentage) {
+          bestScoreBySubject[entry.subjectId] = entry;
+        }
       });
 
-      // Set top scorers
-      setTopScorers(sortedEntries.slice(0, 3));
-    }
-  };
+      // Sum up best scores
+      Object.values(bestScoreBySubject).forEach(entry => {
+        totalPoints += entry.score;
+        totalQuestions += entry.totalQuestions;
+      });
 
-  // Fetch data effect
+      // Get the top scorers immediately
+      setTopScorers(sortedEntries.slice(0, 3));
+
+      // Set initial ranking data
+      setRanking({
+        rank: userEntryIndex === -1 ? 0 : userEntryIndex + 1,
+        total: sortedEntries.length,
+        totalPoints,
+        totalQuestions
+      });
+    };
+
+    // Run this immediately
+    estimateLocalRanking();
+
+    // Even if we have no entries, show the component right away
+    if (state.entries.length === 0) {
+      setIsLoading(false);
+    }
+  }, [studentName, subjectId, state.entries]);
+
+  // Use a more direct approach to avoid infinite loading
   useEffect(() => {
     let isMounted = true;
 
-    const fetchData = async () => {
-      if (!isMounted || !studentName || fetchAttempted) return;
+    // Set a timeout to prevent the loading state from lasting too long
+    const timeoutId = setTimeout(() => {
+      if (isMounted && isLoading) {
+        console.log('Ranking fetch timed out - using fallback data');
+        setFetchFailed(true);
+        setIsLoading(false);
+      }
+    }, 3000); // 3 second timeout (reduced from 5)
 
-      setIsLoading(true);
-      setFetchFailed(false);
-      setFetchAttempted(true);
+    const fetchRankingData = async () => {
+      if (!isMounted || !studentName) return;
 
       try {
         // Try to get user ranking first
@@ -102,13 +129,11 @@ const LeaderboardRankingDisplay = ({
             }
           } catch (error) {
             console.error("Error fetching top scorers:", error);
-            findRankLocally();
           }
         }
       } catch (error) {
         console.error("Error fetching user ranking:", error);
         setFetchFailed(true);
-        findRankLocally();
       } finally {
         if (isMounted) {
           setIsLoading(false);
@@ -116,15 +141,16 @@ const LeaderboardRankingDisplay = ({
       }
     };
 
-    if (studentName && subjectId && !fetchAttempted) {
-      // Add a small delay to allow the leaderboard context to update first
-      setTimeout(fetchData, 500);
+    if (studentName && subjectId) {
+      // Shorter delay to make it more responsive
+      setTimeout(fetchRankingData, 300);
     }
 
     return () => {
       isMounted = false;
+      clearTimeout(timeoutId);
     };
-  }, [studentName, subjectId, getUserRanking, getEntriesBySubject, state.entries, fetchFailed, fetchAttempted]);
+  }, [studentName, subjectId, getUserRanking, getEntriesBySubject, isLoading]);
 
   const getRankEmoji = () => {
     if (ranking.rank === 1) return "🏆";
@@ -135,106 +161,71 @@ const LeaderboardRankingDisplay = ({
   };
 
   const getRankMessage = () => {
-    if (ranking.rank === 1) return "Amazing! You're at the top of the leaderboard!";
+    if (ranking.rank === 1) return "Amazing! You're at the top!";
     if (ranking.rank <= 3) return "Excellent! You're in the top 3!";
     if (ranking.rank <= 10) return "Great job! You're in the top 10!";
-    if (ranking.rank <= ranking.total * 0.25) return "Nice work! You're in the top 25%!";
-    return "Keep practicing to improve your ranking!";
+    if (ranking.rank <= ranking.total * 0.25) return "Nice work! Top 25%!";
+    return "Keep practicing to improve!";
   };
 
-  // Immediately show an interim message while loading
-  if (isLoading) {
-    return (
-      <div className="space-y-4 pt-4 text-center">
-        <div className="rounded-lg bg-primary/10 p-4">
-          <div className="flex items-center justify-center">
-            <Trophy className="h-8 w-8 text-yellow-500 mr-2" />
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          </div>
-          <h3 className="mt-2 text-xl font-bold">
-            Your Score: {score} / {total} ({percentage}%)
-          </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your score has been recorded! Getting your ranking...
-          </p>
-        </div>
-
-        <Button
-          variant="outline"
-          className="mt-4 w-full"
-          onClick={() => navigate("/leaderboard")}
-        >
-          <span>View Full Leaderboard</span>
-          <ArrowUpRight className="ml-2 h-4 w-4" />
-        </Button>
-      </div>
-    );
-  }
-
-  // Simple display if we couldn't get the ranking
-  if (fetchFailed && ranking.rank === 0) {
-    return (
-      <div className="space-y-4 pt-4 text-center">
-        <div className="rounded-lg bg-primary/10 p-4">
-          <div className="flex justify-center">
-            <Trophy className="h-8 w-8 text-yellow-500" />
-          </div>
-          <h3 className="mt-2 text-xl font-bold">
-            Your Score: {score} / {total} ({percentage}%)
-          </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your score has been recorded! Check the leaderboard to see how you rank.
-          </p>
-        </div>
-
-        <Button
-          variant="outline"
-          className="mt-4 w-full"
-          onClick={() => navigate("/leaderboard")}
-        >
-          <span>View Full Leaderboard</span>
-          <ArrowUpRight className="ml-2 h-4 w-4" />
-        </Button>
-      </div>
-    );
-  }
-
+  // Always show a meaningful display with more compact spacing
   return (
-    <div className="space-y-4 pt-4 text-center">
-      <div className="rounded-lg bg-primary/10 p-4">
+    <div className="space-y-3 pt-2">
+      <div className="rounded-lg bg-primary/10 p-3">
         <div className="flex justify-center">
-          <Trophy className="h-8 w-8 text-yellow-500" />
+          <Trophy className="h-6 w-6 text-yellow-500 md:h-8 md:w-8" />
         </div>
-        <h3 className="mt-2 text-xl font-bold">
-          {getRankEmoji()} Your Ranking: {ranking.rank > 0 ? ranking.rank : "N/A"}
-          {ranking.total > 0 ? ` of ${ranking.total}` : ""}
+        <h3 className="mt-2 text-base font-bold md:text-lg">
+          {isLoading ? (
+            <span className="flex items-center justify-center gap-1 text-sm md:gap-2">
+              Calculating Rank
+              <Loader2 className="h-3 w-3 animate-spin text-primary md:h-4 md:w-4" />
+            </span>
+          ) : (
+            <>
+              {getRankEmoji()} Your Ranking: {ranking.rank > 0 ? ranking.rank : "N/A"}
+              {ranking.total > 0 ? ` of ${ranking.total}` : ""}
+            </>
+          )}
         </h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {ranking.rank > 0 ? getRankMessage() : "Your score has been recorded!"}
+        <p className="mt-1 text-xs text-muted-foreground md:text-sm">
+          {isLoading
+            ? "Your score has been recorded!"
+            : ranking.rank > 0
+              ? getRankMessage()
+              : "Your score has been recorded!"}
         </p>
+
+        {/* Total Points Display */}
+        {!isLoading && ranking.totalPoints !== undefined && (
+          <div className="mt-3 flex items-center justify-center gap-2 rounded-md bg-secondary/20 p-1.5 text-xs font-medium md:text-sm">
+            <Star className="h-3.5 w-3.5 text-yellow-500 md:h-4 md:w-4" />
+            <span>Total Points: {ranking.totalPoints}</span>
+          </div>
+        )}
       </div>
 
       {topScorers.length > 0 && (
-        <div className="space-y-2 rounded-lg border p-4">
-          <h4 className="flex items-center justify-center gap-1 text-sm font-semibold">
-            <Award className="h-4 w-4" />
-            Top Performers in this Subject
+        <div className="space-y-1 rounded-lg border p-2 md:p-3">
+          <h4 className="flex items-center justify-center gap-1 text-xs font-semibold md:text-sm">
+            <Award className="h-3 w-3 md:h-4 md:w-4" />
+            Top Performers
           </h4>
-          <ul className="space-y-2">
+          <ul className="space-y-1">
             {topScorers.map((entry, idx) => (
               <li
                 key={entry._id || entry.id || idx}
-                className={`flex items-center justify-between rounded-md p-2 text-sm
+                className={`flex items-center justify-between rounded-md p-1 text-xs md:p-2 md:text-sm
                   ${entry.name === studentName ? "bg-primary/20 font-bold" : "bg-secondary/10"}`}
               >
-                <div className="flex items-center">
-                  <span className="mr-2">
+                <div className="flex items-center overflow-hidden">
+                  <span className="mr-1 md:mr-2">
                     {idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}.`}
                   </span>
-                  <span>
+                  <span className="truncate">
                     {entry.name}
                     {entry.name === studentName &&
-                      <span className="ml-1 text-xs text-muted-foreground">(You)</span>
+                      <span className="ml-1 hidden text-[10px] text-muted-foreground md:inline md:text-xs">(You)</span>
                     }
                   </span>
                 </div>
@@ -247,11 +238,12 @@ const LeaderboardRankingDisplay = ({
 
       <Button
         variant="outline"
-        className="mt-4 w-full"
+        size="sm"
+        className="mt-2 w-full text-xs md:text-sm"
         onClick={() => navigate("/leaderboard")}
       >
         <span>View Full Leaderboard</span>
-        <ArrowUpRight className="ml-2 h-4 w-4" />
+        <ArrowUpRight className="ml-1 h-3 w-3 md:ml-2 md:h-4 md:w-4" />
       </Button>
     </div>
   );

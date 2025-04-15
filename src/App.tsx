@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Routes, Route, Navigate, BrowserRouter } from "react-router-dom";
+import { Routes, Route, BrowserRouter } from "react-router-dom";
 
 import Layout from "./components/Layout";
 import Portal from "./pages/Portal";
@@ -9,6 +9,7 @@ import Flashcards from "./pages/Flashcards";
 import Archive from "./pages/Archive";
 import Leaderboard from "./pages/Leaderboard";
 import Status from "./pages/Status";
+import NotFound from "./pages/NotFound";
 
 import { StateProvider } from "./context/StateContext";
 import { ArchiveProvider } from "./context/ArchiveContext";
@@ -37,7 +38,7 @@ function App() {
                   <Route path="/archive" element={<Archive />} />
                   <Route path="/leaderboard" element={<Leaderboard />} />
                   <Route path="/status" element={<Status />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
+                  <Route path="*" element={<NotFound />} />
                 </Routes>
               </Layout>
             </BrowserRouter>

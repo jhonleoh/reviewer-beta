@@ -40,13 +40,38 @@ router.get('/top/:limit?', async (req, res) => {
   }
 });
 
-// Get user ranking
+// Get user ranking with total points
 router.get('/ranking/:name', async (req, res) => {
   try {
     const { name } = req.params;
     const { subjectId } = req.query;
 
     let query = {};
+    let userEntries = [];
+
+    // Get all entries for this user
+    userEntries = await LeaderboardEntry.find({
+      name: { $regex: new RegExp(`^${name}$`, 'i') }
+    }).sort({ timestamp: -1 });
+
+    // Calculate total points (best score per subject)
+    const bestScoreBySubject = {};
+    let totalPoints = 0;
+    let totalQuestions = 0;
+
+    userEntries.forEach(entry => {
+      if (!bestScoreBySubject[entry.subjectId] ||
+          entry.percentage > bestScoreBySubject[entry.subjectId].percentage) {
+        bestScoreBySubject[entry.subjectId] = entry;
+      }
+    });
+
+    // Sum up the best scores
+    Object.values(bestScoreBySubject).forEach(entry => {
+      totalPoints += entry.score;
+      totalQuestions += entry.totalQuestions;
+    });
+
     if (subjectId) {
       query.subjectId = subjectId;
     }
@@ -62,8 +87,134 @@ router.get('/ranking/:name', async (req, res) => {
 
     res.json({
       rank: userIndex === -1 ? 0 : userIndex + 1,
-      total: allEntries.length
+      total: allEntries.length,
+      totalPoints,
+      totalQuestions
     });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get user history (all entries for a specific user)
+router.get('/history/:name', async (req, res) => {
+  try {
+    const { name } = req.params;
+    const { limit } = req.query;
+
+    const limitValue = parseInt(limit) || 50;
+
+    const entries = await LeaderboardEntry.find({
+      name: { $regex: new RegExp(`^${name}$`, 'i') }
+    })
+    .sort({ timestamp: -1 })
+    .limit(limitValue);
+
+    // Calculate total stats
+    const bestScoreBySubject = {};
+
+    entries.forEach(entry => {
+      if (!bestScoreBySubject[entry.subjectId] ||
+          entry.percentage > bestScoreBySubject[entry.subjectId].percentage) {
+        bestScoreBySubject[entry.subjectId] = entry;
+      }
+    });
+
+    let totalPoints = 0;
+    let totalQuestions = 0;
+
+    Object.values(bestScoreBySubject).forEach(entry => {
+      totalPoints += entry.score;
+      totalQuestions += entry.totalQuestions;
+    });
+
+    const averagePercentage = totalQuestions > 0 ? (totalPoints / totalQuestions) * 100 : 0;
+
+    res.json({
+      entries,
+      stats: {
+        totalEntries: entries.length,
+        totalPoints,
+        totalQuestions,
+        averagePercentage,
+        uniqueSubjects: Object.keys(bestScoreBySubject).length
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get top users by accumulated points
+router.get('/top-users/:limit?', async (req, res) => {
+  try {
+    const limit = parseInt(req.params.limit) || 10;
+
+    // Get all entries
+    const allEntries = await LeaderboardEntry.find();
+
+    // Group entries by user
+    const userMap = {};
+
+    allEntries.forEach(entry => {
+      const normalizedName = entry.name.toLowerCase();
+      if (!userMap[normalizedName]) {
+        userMap[normalizedName] = {
+          name: entry.name,
+          entries: [],
+          subjectScores: {},
+          totalPoints: 0,
+          totalQuestions: 0,
+          latestTimestamp: entry.timestamp
+        };
+      }
+
+      userMap[normalizedName].entries.push(entry);
+
+      // Update latest timestamp
+      if (new Date(entry.timestamp) > new Date(userMap[normalizedName].latestTimestamp)) {
+        userMap[normalizedName].latestTimestamp = entry.timestamp;
+      }
+    });
+
+    // Calculate best scores for each subject and total points
+    Object.values(userMap).forEach(user => {
+      user.entries.forEach(entry => {
+        if (!user.subjectScores[entry.subjectId] ||
+            entry.percentage > user.subjectScores[entry.subjectId].percentage) {
+          user.subjectScores[entry.subjectId] = entry;
+        }
+      });
+
+      // Calculate total from best scores
+      Object.values(user.subjectScores).forEach(entry => {
+        user.totalPoints += entry.score;
+        user.totalQuestions += entry.totalQuestions;
+      });
+
+      // Calculate average percentage
+      user.averagePercentage = user.totalQuestions > 0
+        ? (user.totalPoints / user.totalQuestions) * 100
+        : 0;
+
+      // Count unique subjects
+      user.subjectCount = Object.keys(user.subjectScores).length;
+    });
+
+    // Convert to array and sort by total points
+    const topUsers = Object.values(userMap)
+      .sort((a, b) => b.totalPoints - a.totalPoints)
+      .slice(0, limit)
+      .map(user => ({
+        name: user.name,
+        totalPoints: user.totalPoints,
+        totalQuestions: user.totalQuestions,
+        averagePercentage: parseFloat(user.averagePercentage.toFixed(1)),
+        subjectCount: user.subjectCount,
+        latestTimestamp: user.latestTimestamp
+      }));
+
+    res.json(topUsers);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
