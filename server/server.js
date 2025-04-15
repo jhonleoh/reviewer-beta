@@ -22,13 +22,36 @@ app.use(express.json());
 // Routes
 app.use('/api/leaderboard', leaderboardRoutes);
 
-// Test route - this will work even without MongoDB connection
-app.get('/api/health', (req, res) => {
+// Enhanced health endpoint with more reliable MongoDB connection checking
+app.get('/api/health', async (req, res) => {
   const mongoStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
+
+  // Add an active check - try to ping the database to verify the connection is fully working
+  let activePingSuccess = false;
+
+  if (mongoStatus === 'connected') {
+    try {
+      // Try to actually reach the database
+      await mongoose.connection.db.admin().ping();
+      activePingSuccess = true;
+    } catch (error) {
+      console.error('MongoDB ping failed:', error.message);
+      // Keep activePingSuccess as false
+    }
+  }
+
+  // Only report as connected if both readyState is 1 AND ping succeeded
+  const finalMongoStatus = mongoStatus === 'connected' && activePingSuccess ? 'connected' : 'disconnected';
+
+  // Add detailed info to help with troubleshooting
   res.json({
     status: 'ok',
     message: 'Reviewer API is running',
-    mongodb: mongoStatus
+    mongodb: finalMongoStatus,
+    mongodb_details: {
+      readyState: mongoose.connection.readyState,
+      active_ping: activePingSuccess
+    }
   });
 });
 
