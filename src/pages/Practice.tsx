@@ -520,6 +520,8 @@ const Practice = () => {
       setIsAddingToLeaderboard(false);
 
       dispatch({ type: "COMPLETE_PRACTICE_MODE", payload: subject.id });
+
+      // Automatically show results without requiring user interaction
       setShowResults(true);
     }
   };
@@ -772,9 +774,14 @@ const Practice = () => {
       {/* Results Dialog - No changes to the dialog content needed */}
       <Dialog
         open={showResults}
-        onOpenChange={setShowResults}
-        // Add this property to prevent closing the dialog when clicking outside
-        // This makes the user explicitly close it with the button
+        onOpenChange={(open) => {
+          // Only allow closing via the explicit "Return to Subject" button
+          // Prevent closing by clicking outside or pressing escape
+          if (open === false) {
+            return;
+          }
+          setShowResults(open);
+        }}
       >
         <DialogContent className="max-h-[90vh] w-[90vw] max-w-lg overflow-y-auto p-4 md:p-6">
           <DialogHeader className="pb-2">

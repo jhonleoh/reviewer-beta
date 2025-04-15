@@ -149,14 +149,13 @@ const calculateUsersWithTotalPoints = (entries: LeaderboardEntry[]): UserWithTot
     // Get unique subjects (to avoid counting duplicates for averages)
     const uniqueSubjects = new Set(sortedEntries.map(entry => entry.subjectId));
 
-    // Calculate total points from ALL entries
+    // Calculate total points from ALL entries - this is the main accumulation logic
     let totalPoints = 0;
     sortedEntries.forEach(entry => {
       totalPoints += entry.score;
     });
 
-    // For average percentage, still use best score per subject
-    // Take the best score for each subject for averages
+    // For average percentage calculation, use best score per subject
     const bestScoreBySubject: Record<string, LeaderboardEntry> = {};
     let totalQuestionsForAverage = 0;
     let totalPointsForAverage = 0;
@@ -255,11 +254,11 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
     return () => clearInterval(pollInterval);
   }, []);
 
-  // Add a new leaderboard entry via API - with improved score accumulation
+  // Add a new leaderboard entry via API - with minimal duplicate prevention to allow score accumulation
   const addLeaderboardEntry = async (entry: Omit<LeaderboardEntry, "_id" | "id" | "timestamp">) => {
-    // First, check for exact duplicates in the very recent entries (last 1 minute)
-    // This is just to prevent accidental double-submissions, not to prevent legitimate new entries
-    const oneMinuteAgo = Date.now() - 1 * 60 * 1000;
+    // Only prevent exact duplicates in the last 30 seconds to avoid accidental double-submissions
+    // while still allowing legitimate repeated entries for score accumulation
+    const thirtySecondsAgo = Date.now() - 30 * 1000;
 
     const exactDuplicate = state.entries.some(existingEntry =>
       existingEntry.name.toLowerCase() === entry.name.toLowerCase() &&
@@ -267,13 +266,13 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
       existingEntry.score === entry.score &&
       existingEntry.totalQuestions === entry.totalQuestions &&
       existingEntry.percentage === entry.percentage &&
-      // Only check very recent entries
-      ((typeof existingEntry.timestamp === 'number' && existingEntry.timestamp > oneMinuteAgo) ||
-       (existingEntry.timestamp instanceof Date && existingEntry.timestamp.getTime() > oneMinuteAgo))
+      // Only check very recent entries (30 seconds)
+      ((typeof existingEntry.timestamp === 'number' && existingEntry.timestamp > thirtySecondsAgo) ||
+       (existingEntry.timestamp instanceof Date && existingEntry.timestamp.getTime() > thirtySecondsAgo))
     );
 
     if (exactDuplicate) {
-      console.log('Prevented exact duplicate entry submission (within the last minute)');
+      console.log('Prevented exact duplicate entry submission (within the last 30 seconds)');
       return; // Don't even start the loading process
     }
 

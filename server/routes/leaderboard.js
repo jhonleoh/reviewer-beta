@@ -237,7 +237,7 @@ router.get('/top-users/:limit?', async (req, res) => {
   }
 });
 
-// Add a new leaderboard entry with proper score accumulation
+// Add a new leaderboard entry with minimal duplicate prevention to allow accumulated scores
 router.post('/', async (req, res) => {
   try {
     const { name, subjectId, score, totalQuestions, percentage } = req.body;
@@ -247,11 +247,11 @@ router.post('/', async (req, res) => {
     // Get normalized name for case-insensitive comparison
     const normalizedName = name.trim().toLowerCase();
 
-    // Check for exact duplicate entry in the last 5 minutes (same score, same time)
-    // This is just to prevent accidental double submissions, not to prevent new entries
-    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+    // Only check for exact duplicate entry in the last 30 seconds (same score, same time)
+    // This allows users to accumulate points by playing multiple times, but prevents accidental duplicates
+    const thirtySecondsAgo = new Date(Date.now() - 30 * 1000);
 
-    console.log(`Checking for exact duplicates since ${fiveMinutesAgo.toISOString()}`);
+    console.log(`Checking for exact duplicates since ${thirtySecondsAgo.toISOString()}`);
 
     const exactDuplicate = await LeaderboardEntry.findOne({
       // Use regex for case-insensitive match
@@ -260,7 +260,7 @@ router.post('/', async (req, res) => {
       score,
       totalQuestions,
       percentage,
-      timestamp: { $gte: fiveMinutesAgo }
+      timestamp: { $gte: thirtySecondsAgo }
     });
 
     if (exactDuplicate) {
@@ -282,7 +282,8 @@ router.post('/', async (req, res) => {
       console.log(`No previous entries found for ${name}`);
     }
 
-    // Create a new entry - always allow new entries to enable score accumulation
+    // No duplicate found, always create a new entry
+    // This allows users to accumulate points by playing multiple times
     const entry = new LeaderboardEntry({
       name,
       subjectId,
