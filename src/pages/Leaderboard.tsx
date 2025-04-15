@@ -41,8 +41,25 @@ const Leaderboard = () => {
           const users = getUsersWithTotalPoints();
           setUsersWithTotal(users);
         } else {
+          // Get entries by subject
           const entries = await getEntriesBySubject(selectedSubject);
-          setDisplayEntries(entries);
+
+          // Filter to only include the best score per user
+          const bestScoreByUser: Record<string, LeaderboardEntry> = {};
+
+          entries.forEach(entry => {
+            const normalizedName = entry.name.toLowerCase();
+            if (!bestScoreByUser[normalizedName] ||
+                entry.percentage > bestScoreByUser[normalizedName].percentage) {
+              bestScoreByUser[normalizedName] = entry;
+            }
+          });
+
+          // Convert record to array and sort by percentage
+          const bestScoresOnly = Object.values(bestScoreByUser)
+            .sort((a, b) => b.percentage - a.percentage);
+
+          setDisplayEntries(bestScoresOnly);
         }
       } catch (error) {
         console.error("Error fetching leaderboard entries:", error);
@@ -157,7 +174,6 @@ const Leaderboard = () => {
   };
 
   // Group entries by subject for "all" view
-  // This is only calculated when needed for the "all" view
   const [entriesBySubject, setEntriesBySubject] = useState<Array<{
     subject: typeof subjects[0];
     entries: LeaderboardEntry[];
@@ -170,11 +186,27 @@ const Leaderboard = () => {
       const fetchEntriesBySubject = async () => {
         const subjectEntries = await Promise.all(
           subjects.map(async (subject) => {
-            const entries = await getEntriesBySubject(subject.id);
+            const allEntries = await getEntriesBySubject(subject.id);
+
+            // Filter to only include best score per user
+            const bestScoreByUser: Record<string, LeaderboardEntry> = {};
+
+            allEntries.forEach(entry => {
+              const normalizedName = entry.name.toLowerCase();
+              if (!bestScoreByUser[normalizedName] ||
+                  entry.percentage > bestScoreByUser[normalizedName].percentage) {
+                bestScoreByUser[normalizedName] = entry;
+              }
+            });
+
+            // Convert to array and sort by percentage
+            const bestScoresOnly = Object.values(bestScoreByUser)
+              .sort((a, b) => b.percentage - a.percentage);
+
             return {
               subject,
-              entries: entries.slice(0, 3), // Only show top 3
-              totalEntries: entries.length
+              entries: bestScoresOnly.slice(0, 3), // Only show top 3
+              totalEntries: bestScoresOnly.length
             };
           })
         );

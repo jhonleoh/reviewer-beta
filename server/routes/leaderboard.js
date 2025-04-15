@@ -16,25 +16,59 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Get leaderboard entries by subject
+// Get leaderboard entries by subject - return only the best score per user
 router.get('/subject/:subjectId', async (req, res) => {
   try {
-    const entries = await LeaderboardEntry.find({ subjectId: req.params.subjectId })
-      .sort({ percentage: -1 });
-    res.json(entries);
+    // First, get all entries for this subject
+    const allEntries = await LeaderboardEntry.find({ subjectId: req.params.subjectId });
+
+    // Filter to keep only the best score per user
+    const bestScoreByUser = {};
+
+    allEntries.forEach(entry => {
+      const normalizedName = entry.name.toLowerCase();
+      if (!bestScoreByUser[normalizedName] ||
+          entry.percentage > bestScoreByUser[normalizedName].percentage) {
+        bestScoreByUser[normalizedName] = entry;
+      }
+    });
+
+    // Convert the object to array and sort by percentage
+    const bestScores = Object.values(bestScoreByUser)
+      .sort((a, b) => b.percentage - a.percentage);
+
+    res.json(bestScores);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 });
 
-// Get top entries (across all subjects)
+// Get top entries (across all subjects) - return only the best score per user
 router.get('/top/:limit?', async (req, res) => {
   try {
     const limit = parseInt(req.params.limit) || 10;
-    const entries = await LeaderboardEntry.find()
-      .sort({ percentage: -1 })
-      .limit(limit);
-    res.json(entries);
+
+    // First get all entries
+    const allEntries = await LeaderboardEntry.find();
+
+    // Use a map to store the best score for each user
+    const bestScoreByUser = {};
+
+    allEntries.forEach(entry => {
+      const normalizedName = entry.name.toLowerCase();
+
+      if (!bestScoreByUser[normalizedName] ||
+          entry.percentage > bestScoreByUser[normalizedName].percentage) {
+        bestScoreByUser[normalizedName] = entry;
+      }
+    });
+
+    // Convert to array, sort by percentage, and limit
+    const topEntries = Object.values(bestScoreByUser)
+      .sort((a, b) => b.percentage - a.percentage)
+      .slice(0, limit);
+
+    res.json(topEntries);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
