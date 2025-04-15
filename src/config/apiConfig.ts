@@ -19,6 +19,9 @@ export const API_ENDPOINTS = {
     GET_TOP_USERS: (limit = 10) =>
       `${API_BASE_URL}/leaderboard/top-users/${limit}`,
     ADD_ENTRY: `${API_BASE_URL}/leaderboard`,
+    // New endpoint for user points
+    GET_USER_POINTS: (name: string) =>
+      `${API_BASE_URL}/leaderboard/user-points/${encodeURIComponent(name)}`,
   },
 
   // Health check endpoint

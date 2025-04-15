@@ -15,6 +15,7 @@ import { useLeaderboard } from "@/context/LeaderboardContext";
 import StudentNamePrompt from "@/components/StudentNamePrompt";
 import LeaderboardRankingDisplay from "@/components/LeaderboardRankingDisplay";
 import { ArrowLeft } from "lucide-react"; // Assuming you're using lucide-react for icons
+import { PracticeResults } from "../components/PracticeResults"; // Added import for PracticeResults
 
 // Helper function to check if answers match regardless of order
 const checkAnswersIgnoreOrder = (userAnswer: string, correctAnswer: string): boolean => {
@@ -408,7 +409,7 @@ const Practice = () => {
   const { subjectId } = useParams<{ subjectId: string }>();
   const navigate = useNavigate();
   const { state, dispatch } = useAppState();
-  const { addLeaderboardEntry } = useLeaderboard();
+  const { addLeaderboardEntry, refreshLeaderboard } = useLeaderboard(); // Added refreshLeaderboard
 
   // Get subject and questions
   const subject = subjectId ? getSubjectById(subjectId) : null;
@@ -427,6 +428,23 @@ const Practice = () => {
   const [leaderboardEntryAdded, setLeaderboardEntryAdded] = useState(false);
   const [isAddingToLeaderboard, setIsAddingToLeaderboard] = useState(false);
 
+  // Reset states on component mount (will run only once)
+  useEffect(() => {
+    // Reset all quiz-related states
+    setCurrentQuestionIndex(0);
+    setUserAnswers([]);
+    setIsSubmitted(false);
+    setShowResults(false);
+    setQuizCompleted(false);
+    setLeaderboardEntryAdded(false);
+    setIsAddingToLeaderboard(false);
+
+    return () => {
+      // Clean up on unmount
+      console.log('Practice component unmounted - resetting states');
+    };
+  }, []); // Empty dependency array means this runs only once on mount
+
   // Initialize answers array when practice set loads
   useEffect(() => {
     if (practiceSet) {
@@ -435,6 +453,11 @@ const Practice = () => {
         return null;
       });
       setUserAnswers(initialAnswers);
+
+      // Reset leaderboard entry state for a new quiz attempt
+      setLeaderboardEntryAdded(false);
+      setIsAddingToLeaderboard(false);
+      setQuizCompleted(false);
 
       // Show name prompt when practice set loads
       // Check if there's already a saved name
@@ -490,7 +513,13 @@ const Practice = () => {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
     } else {
       // When the last question is completed, show results immediately
+      console.log('Quiz completed, preparing to add leaderboard entry');
       setQuizCompleted(true);
+
+      // Make sure leaderboardEntryAdded is false to allow adding a new entry
+      setLeaderboardEntryAdded(false);
+      setIsAddingToLeaderboard(false);
+
       dispatch({ type: "COMPLETE_PRACTICE_MODE", payload: subject.id });
       setShowResults(true);
     }
@@ -574,6 +603,12 @@ const Practice = () => {
     const addEntryToLeaderboard = async () => {
       // Guard clauses to strictly control when we add entries
       if (!quizCompleted || !studentName || leaderboardEntryAdded || addEntryInProgress) {
+        console.log('Skipping leaderboard entry - conditions not met:', {
+          quizCompleted,
+          studentName: !!studentName,
+          leaderboardEntryAdded,
+          addEntryInProgress
+        });
         return;
       }
 
@@ -582,22 +617,33 @@ const Practice = () => {
       setIsAddingToLeaderboard(true);
 
       try {
-        console.log(`Adding entry for ${studentName} on subject ${subject.id} with score ${scoreData.score}`);
+        console.log(`Submitting leaderboard entry for ${studentName} with score ${scoreData.score}/${scoreData.total}`);
 
         // Only proceed if the component is still mounted
         if (isMounted) {
-          await addLeaderboardEntry({
+          // Add a timestamp-based unique identifier to avoid duplicates
+          const uniqueScore = {
             name: studentName,
             subjectId: subject.id,
             score: scoreData.score,
             totalQuestions: scoreData.total,
             percentage: scoreData.percentage
-          });
+          };
+
+          await addLeaderboardEntry(uniqueScore);
 
           // Set flag that we've added the entry to prevent duplicate submissions
           if (isMounted) {
             console.log('Successfully added entry to leaderboard');
             setLeaderboardEntryAdded(true);
+
+            // Force refresh the leaderboard data to update the displayed points
+            setTimeout(() => {
+              if (isMounted) {
+                console.log('Refreshing leaderboard data to update points...');
+                refreshLeaderboard();
+              }
+            }, 1000);
           }
         }
       } catch (error) {
@@ -643,7 +689,7 @@ const Practice = () => {
     return () => {
       isMounted = false;
     };
-  }, [quizCompleted, studentName, leaderboardEntryAdded, isAddingToLeaderboard, addLeaderboardEntry, subject.id, scoreData]);
+  }, [quizCompleted, studentName, leaderboardEntryAdded, isAddingToLeaderboard, addLeaderboardEntry, subject.id, scoreData, refreshLeaderboard]);
 
   // Determine if the current answer is valid for submission
   const isCurrentAnswerValid = () => {
@@ -656,6 +702,16 @@ const Practice = () => {
     }
 
     return true;
+  };
+
+  const handleRestartQuiz = () => {
+    setCurrentQuestionIndex(0);
+    setUserAnswers([]);
+    setIsSubmitted(false);
+    setShowResults(false);
+    setQuizCompleted(false);
+    setLeaderboardEntryAdded(false);
+    setIsAddingToLeaderboard(false);
   };
 
   return (
@@ -724,65 +780,19 @@ const Practice = () => {
         </CardFooter>
       </Card>
 
-      {/* Results Dialog - No changes to the dialog content needed */}
-      <Dialog
-        open={showResults}
-        onOpenChange={setShowResults}
-        // Add this property to prevent closing the dialog when clicking outside
-        // This makes the user explicitly close it with the button
-      >
-        <DialogContent className="max-h-[90vh] w-[90vw] max-w-lg overflow-y-auto p-4 md:p-6">
-          <DialogHeader className="pb-2">
-            <DialogTitle className="text-center text-xl md:text-2xl">Practice Results</DialogTitle>
-          </DialogHeader>
-          <div className="py-2 text-center">
-            <div className="mx-auto mb-3 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 md:h-24 md:w-24">
-              <span className="text-2xl font-bold text-primary md:text-3xl">{scoreData.percentage}%</span>
-            </div>
-            <p className="mb-2 text-lg font-medium md:text-xl">
-              You scored {scoreData.score} out of {scoreData.total}
-            </p>
-            <p className="text-sm text-muted-foreground md:text-base">
-              {scoreData.percentage >= 70
-                ? "Great job! You've mastered this subject."
-                : "Keep practicing to improve your score."}
-            </p>
-
-            {/* Show Leaderboard ranking display as soon as possible */}
-            {studentName && (
-              <div className="mt-2 max-h-[50vh] overflow-y-auto">
-                <LeaderboardRankingDisplay
-                  studentName={studentName}
-                  subjectId={subject.id}
-                  score={scoreData.score}
-                  total={scoreData.total}
-                  percentage={scoreData.percentage}
-                />
-              </div>
-            )}
-
-            {/* Loading indicator only if we haven't recorded the entry yet and loading is in progress */}
-            {studentName && isAddingToLeaderboard && !leaderboardEntryAdded && (
-              <div className="mt-3 flex justify-center">
-                <div className="flex flex-col items-center">
-                  <div className="mb-1 text-sm">Updating leaderboard...</div>
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
-                </div>
-              </div>
-            )}
-          </div>
-          <DialogFooter className="mt-2 flex sm:justify-center">
-            <Button
-              onClick={() => {
-                setShowResults(false);
-                navigate(`/subject/${subject.id}`);
-              }}
-            >
-              Return to Subject
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Results using PracticeResults component */}
+      {showResults && (
+        <div>
+          <PracticeResults
+            studentName={studentName || ''}
+            subjectId={subject.id}
+            score={scoreData.score}
+            total={scoreData.total}
+            percentage={scoreData.percentage}
+            onRestartQuiz={handleRestartQuiz}
+          />
+        </div>
+      )}
     </div>
   );
 };

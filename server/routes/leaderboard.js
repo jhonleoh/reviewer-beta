@@ -1,290 +1,17 @@
 import express from 'express';
 import LeaderboardEntry from '../models/leaderboardEntry.js';
+import UserPoints from '../models/userPoints.js';  // Import the new UserPoints model
 
 const router = express.Router();
 
-// Get all leaderboard entries
-router.get('/', async (req, res) => {
-  try {
-    const limit = parseInt(req.query.limit) || 100;
-    const entries = await LeaderboardEntry.find()
-      .sort({ percentage: -1 })
-      .limit(limit);
-    res.json(entries);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-// Get leaderboard entries by subject
-router.get('/subject/:subjectId', async (req, res) => {
-  try {
-    const entries = await LeaderboardEntry.find({ subjectId: req.params.subjectId })
-      .sort({ percentage: -1 });
-    res.json(entries);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-// Get top entries (across all subjects)
-router.get('/top/:limit?', async (req, res) => {
-  try {
-    const limit = parseInt(req.params.limit) || 10;
-    const entries = await LeaderboardEntry.find()
-      .sort({ percentage: -1 })
-      .limit(limit);
-    res.json(entries);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-// Get user ranking with total points
-router.get('/ranking/:name', async (req, res) => {
-  try {
-    const { name } = req.params;
-    const { subjectId } = req.query;
-
-    let query = {};
-    let userEntries = [];
-
-    // Get all entries for this user
-    userEntries = await LeaderboardEntry.find({
-      name: { $regex: new RegExp(`^${name}$`, 'i') }
-    }).sort({ timestamp: -1 });
-
-    // Calculate total points from ALL entries (accumulate all points)
-    let totalPoints = 0;
-    let bestScoreBySubject = {};
-    let totalQuestions = 0;
-
-    // Sum all points from all entries
-    userEntries.forEach(entry => {
-      totalPoints += entry.score;
-
-      // Still track best scores per subject for other calculations
-      if (!bestScoreBySubject[entry.subjectId] ||
-          entry.percentage > bestScoreBySubject[entry.subjectId].percentage) {
-        bestScoreBySubject[entry.subjectId] = entry;
-      }
-    });
-
-    // Sum up the questions from best scores for consistency in percentage calculations
-    Object.values(bestScoreBySubject).forEach(entry => {
-      totalQuestions += entry.totalQuestions;
-    });
-
-    if (subjectId) {
-      query.subjectId = subjectId;
-    }
-
-    // Get all entries matching the query, sorted by percentage
-    const allEntries = await LeaderboardEntry.find(query)
-      .sort({ percentage: -1 });
-
-    // Find the user's position
-    const userIndex = allEntries.findIndex(entry =>
-      entry.name.toLowerCase() === name.toLowerCase()
-    );
-
-    res.json({
-      rank: userIndex === -1 ? 0 : userIndex + 1,
-      total: allEntries.length,
-      totalPoints,
-      totalQuestions
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-// Get user history (all entries for a specific user)
-router.get('/history/:name', async (req, res) => {
-  try {
-    const { name } = req.params;
-    const { limit } = req.query;
-
-    const limitValue = parseInt(limit) || 50;
-
-    const entries = await LeaderboardEntry.find({
-      name: { $regex: new RegExp(`^${name}$`, 'i') }
-    })
-    .sort({ timestamp: -1 })
-    .limit(limitValue);
-
-    // Calculate total stats
-    const bestScoreBySubject = {};
-    let totalPoints = 0;
-
-    // Sum ALL points from ALL entries
-    entries.forEach(entry => {
-      // Add to total points
-      totalPoints += entry.score;
-
-      // Track best score per subject for average calculation
-      if (!bestScoreBySubject[entry.subjectId] ||
-          entry.percentage > bestScoreBySubject[entry.subjectId].percentage) {
-        bestScoreBySubject[entry.subjectId] = entry;
-      }
-    });
-
-    let totalQuestions = 0;
-
-    // Sum questions from best scores for average calculation
-    Object.values(bestScoreBySubject).forEach(entry => {
-      totalQuestions += entry.totalQuestions;
-    });
-
-    const averagePercentage = totalQuestions > 0 ? (totalPoints / totalQuestions) * 100 : 0;
-
-    res.json({
-      entries,
-      stats: {
-        totalEntries: entries.length,
-        totalPoints,
-        totalQuestions,
-        averagePercentage,
-        uniqueSubjects: Object.keys(bestScoreBySubject).length
-      }
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-// Get top users by accumulated points
-router.get('/top-users/:limit?', async (req, res) => {
-  try {
-    const limit = parseInt(req.params.limit) || 10;
-
-    // Get all entries
-    const allEntries = await LeaderboardEntry.find();
-
-    // Group entries by user
-    const userMap = {};
-
-    allEntries.forEach(entry => {
-      const normalizedName = entry.name.toLowerCase();
-      if (!userMap[normalizedName]) {
-        userMap[normalizedName] = {
-          name: entry.name,
-          entries: [],
-          subjectScores: {},
-          totalPoints: 0,
-          totalQuestions: 0,
-          latestTimestamp: entry.timestamp
-        };
-      }
-
-      userMap[normalizedName].entries.push(entry);
-
-      // Add points from every entry - this accumulates ALL points
-      userMap[normalizedName].totalPoints += entry.score;
-
-      // Update latest timestamp
-      if (new Date(entry.timestamp) > new Date(userMap[normalizedName].latestTimestamp)) {
-        userMap[normalizedName].latestTimestamp = entry.timestamp;
-      }
-    });
-
-    // Calculate best scores for each subject (for average percentage only)
-    Object.values(userMap).forEach(user => {
-      user.entries.forEach(entry => {
-        if (!user.subjectScores[entry.subjectId] ||
-            entry.percentage > user.subjectScores[entry.subjectId].percentage) {
-          user.subjectScores[entry.subjectId] = entry;
-        }
-      });
-
-      // Calculate total from best scores (for average percentage)
-      let totalPointsForAverage = 0;
-      let totalQuestionsForAverage = 0;
-
-      Object.values(user.subjectScores).forEach(entry => {
-        totalPointsForAverage += entry.score;
-        totalQuestionsForAverage += entry.totalQuestions;
-      });
-
-      // Calculate average percentage using best scores only
-      user.averagePercentage = totalQuestionsForAverage > 0
-        ? (totalPointsForAverage / totalQuestionsForAverage) * 100
-        : 0;
-
-      // Store total questions from best scores for consistency
-      user.totalQuestions = totalQuestionsForAverage;
-
-      // Count unique subjects
-      user.subjectCount = Object.keys(user.subjectScores).length;
-    });
-
-    // Convert to array and sort by total points
-    const topUsers = Object.values(userMap)
-      .sort((a, b) => b.totalPoints - a.totalPoints)
-      .slice(0, limit)
-      .map(user => ({
-        name: user.name,
-        totalPoints: user.totalPoints,
-        totalQuestions: user.totalQuestions,
-        averagePercentage: parseFloat(user.averagePercentage.toFixed(1)),
-        subjectCount: user.subjectCount,
-        latestTimestamp: user.latestTimestamp
-      }));
-
-    res.json(topUsers);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-// Add a new leaderboard entry with strict duplicate prevention
+// Add a new leaderboard entry with reliable point accumulation
 router.post('/', async (req, res) => {
   try {
     const { name, subjectId, score, totalQuestions, percentage } = req.body;
 
-    console.log(`Received leaderboard entry request: ${name}, ${subjectId}, score: ${score}/${totalQuestions}`);
+    console.log(`Received leaderboard entry request: ${name}, ${subjectId}, score: ${score}/${totalQuestions}, ${percentage}%`);
 
-    // Get normalized name for case-insensitive comparison
-    const normalizedName = name.trim().toLowerCase();
-
-    // Check for exact duplicate entry in the last 5 minutes
-    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-    const exactDuplicate = await LeaderboardEntry.findOne({
-      // Use regex for case-insensitive match
-      name: { $regex: new RegExp(`^${normalizedName}$`, 'i') },
-      subjectId,
-      score,
-      totalQuestions,
-      percentage,
-      timestamp: { $gte: fiveMinutesAgo }
-    });
-
-    if (exactDuplicate) {
-      console.log(`Prevented exact duplicate for ${name} on subject ${subjectId}`);
-      return res.status(200).json(exactDuplicate);
-    }
-
-    // Check if the same user has submitted multiple entries for the same subject recently
-    // Only allow one entry per 5 minutes for the same user/subject combination
-    const recentUserEntry = await LeaderboardEntry.findOne({
-      name: { $regex: new RegExp(`^${normalizedName}$`, 'i') },
-      subjectId,
-      timestamp: { $gte: fiveMinutesAgo }
-    });
-
-    if (recentUserEntry) {
-      console.log(`User ${name} already submitted for subject ${subjectId} in the last 5 minutes. Updating instead.`);
-      // Update the existing entry instead of creating a new one
-      recentUserEntry.score = score;
-      recentUserEntry.totalQuestions = totalQuestions;
-      recentUserEntry.percentage = percentage;
-      recentUserEntry.timestamp = new Date(); // Update timestamp
-
-      const updatedEntry = await recentUserEntry.save();
-      return res.status(200).json(updatedEntry);
-    }
-
-    // No duplicate found, create new entry
+    // Create a new leaderboard entry
     const entry = new LeaderboardEntry({
       name,
       subjectId,
@@ -296,10 +23,235 @@ router.post('/', async (req, res) => {
     const newEntry = await entry.save();
     console.log(`Created new leaderboard entry for ${name}: ${newEntry._id}`);
 
-    res.status(201).json(newEntry);
+    // Now update the UserPoints for this user (accumulating their total points)
+    // Use findOneAndUpdate with upsert to create if not exists
+    const normalizedName = name.trim().toLowerCase();
+
+    // Find the user by normalized name (case-insensitive)
+    let userPoints = await UserPoints.findOne({
+      name: { $regex: new RegExp(`^${normalizedName}$`, 'i') }
+    });
+
+    if (userPoints) {
+      // Update existing user points
+      userPoints.totalPoints += score;
+      userPoints.totalQuestions += totalQuestions;
+      userPoints.lastUpdated = new Date();
+      await userPoints.save();
+      console.log(`Updated total points for ${name}: now at ${userPoints.totalPoints} points`);
+    } else {
+      // Create new user points record
+      userPoints = new UserPoints({
+        name,
+        totalPoints: score,
+        totalQuestions,
+        lastUpdated: new Date()
+      });
+      await userPoints.save();
+      console.log(`Created new user points record for ${name} with ${score} points`);
+    }
+
+    // Return both the new entry and current user points
+    res.status(201).json({
+      entry: newEntry,
+      userPoints: {
+        name: userPoints.name,
+        totalPoints: userPoints.totalPoints,
+        totalQuestions: userPoints.totalQuestions
+      }
+    });
   } catch (error) {
     console.error('Error adding leaderboard entry:', error);
     res.status(400).json({ message: error.message });
+  }
+});
+
+// Get user total points
+router.get('/user-points/:name', async (req, res) => {
+  try {
+    const { name } = req.params;
+    const normalizedName = name.trim().toLowerCase();
+
+    // Find user points by name
+    const userPoints = await UserPoints.findOne({
+      name: { $regex: new RegExp(`^${normalizedName}$`, 'i') }
+    });
+
+    if (!userPoints) {
+      return res.json({
+        name,
+        totalPoints: 0,
+        totalQuestions: 0
+      });
+    }
+
+    res.json({
+      name: userPoints.name,
+      totalPoints: userPoints.totalPoints,
+      totalQuestions: userPoints.totalQuestions
+    });
+  } catch (error) {
+    console.error('Error fetching user points:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get top users by total points
+router.get('/top-users/:limit?', async (req, res) => {
+  try {
+    const limit = parseInt(req.params.limit) || 10;
+
+    // Directly get users sorted by total points from UserPoints model
+    const topUsers = await UserPoints
+      .find()
+      .sort({ totalPoints: -1 })
+      .limit(limit);
+
+    // Format and return the results
+    const formattedUsers = topUsers.map(user => ({
+      name: user.name,
+      totalPoints: user.totalPoints,
+      totalQuestions: user.totalQuestions,
+      // Calculate average percentage
+      averagePercentage: user.totalQuestions > 0
+        ? parseFloat(((user.totalPoints / user.totalQuestions) * 100).toFixed(1))
+        : 0
+    }));
+
+    res.json(formattedUsers);
+  } catch (error) {
+    console.error('Error fetching top users:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get user ranking with total points
+router.get('/ranking/:name', async (req, res) => {
+  try {
+    const { name } = req.params;
+    const { subjectId } = req.query;
+    const normalizedName = name.trim().toLowerCase();
+
+    // First, get user's points
+    const userPoints = await UserPoints.findOne({
+      name: { $regex: new RegExp(`^${normalizedName}$`, 'i') }
+    });
+
+    // Default points if user not found
+    const totalPoints = userPoints ? userPoints.totalPoints : 0;
+
+    // If looking for ranking in a specific subject
+    if (subjectId) {
+      // Get all entries for this subject
+      const allEntries = await LeaderboardEntry.find({ subjectId })
+        .sort({ percentage: -1 });
+
+      // Find the user's entry for this subject
+      const userIndex = allEntries.findIndex(entry =>
+        entry.name.toLowerCase() === normalizedName
+      );
+
+      return res.json({
+        rank: userIndex === -1 ? 0 : userIndex + 1,
+        total: allEntries.length,
+        totalPoints // Include the total accumulated points
+      });
+    } else {
+      // For overall ranking, get all users by total points
+      const allUsers = await UserPoints.find().sort({ totalPoints: -1 });
+
+      // Find user position
+      const userIndex = allUsers.findIndex(user =>
+        user.name.toLowerCase() === normalizedName
+      );
+
+      return res.json({
+        rank: userIndex === -1 ? 0 : userIndex + 1,
+        total: allUsers.length,
+        totalPoints
+      });
+    }
+  } catch (error) {
+    console.error(`Error fetching ranking for ${name}:`, error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Keep the other existing routes...
+
+// Get all leaderboard entries
+router.get('/', async (req, res) => {
+  try {
+    const entries = await LeaderboardEntry.find().sort({ timestamp: -1 });
+    res.json(entries);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get entries by subject
+router.get('/subject/:subjectId', async (req, res) => {
+  try {
+    const { subjectId } = req.params;
+    const entries = await LeaderboardEntry.find({ subjectId }).sort({ percentage: -1 });
+    res.json(entries);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get top entries
+router.get('/top/:limit?', async (req, res) => {
+  try {
+    const limit = parseInt(req.params.limit) || 10;
+    const entries = await LeaderboardEntry.find().sort({ percentage: -1 }).limit(limit);
+    res.json(entries);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Get user history (all entries for a specific user)
+router.get('/history/:name', async (req, res) => {
+  try {
+    const { name } = req.params;
+    const { limit } = req.query;
+    const normalizedName = name.trim().toLowerCase();
+
+    const limitValue = parseInt(limit) || 50;
+
+    // Get user's entries
+    const entries = await LeaderboardEntry.find({
+      name: { $regex: new RegExp(`^${normalizedName}$`, 'i') }
+    })
+    .sort({ timestamp: -1 })
+    .limit(limitValue);
+
+    // Get user's total points
+    const userPoints = await UserPoints.findOne({
+      name: { $regex: new RegExp(`^${normalizedName}$`, 'i') }
+    });
+
+    // Calculate stats
+    let totalPoints = userPoints ? userPoints.totalPoints : 0;
+    let totalQuestions = userPoints ? userPoints.totalQuestions : 0;
+    const averagePercentage = totalQuestions > 0 ? (totalPoints / totalQuestions) * 100 : 0;
+
+    // Count unique subjects
+    const uniqueSubjects = new Set(entries.map(entry => entry.subjectId));
+
+    res.json({
+      entries,
+      stats: {
+        totalEntries: entries.length,
+        totalPoints,
+        totalQuestions,
+        averagePercentage,
+        uniqueSubjects: uniqueSubjects.size
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
   }
 });
 
