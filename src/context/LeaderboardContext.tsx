@@ -7,7 +7,6 @@ export interface LeaderboardEntry {
   _id?: string; // MongoDB ID
   id?: string; // Client-side ID (for legacy data)
   name: string;
-  userId?: string; // Added unique user ID for identifying the same user across sessions
   subjectId: string;
   score: number;
   totalQuestions: number;
@@ -67,7 +66,7 @@ const LeaderboardContext = createContext<{
   addLeaderboardEntry: (entry: Omit<LeaderboardEntry, "_id" | "id" | "timestamp">) => Promise<void>;
   getEntriesBySubject: (subjectId: string) => Promise<LeaderboardEntry[]>;
   getTopEntries: (limit?: number) => Promise<LeaderboardEntry[]>;
-  getUserRanking: (name: string, subjectId?: string, userId?: string) => Promise<RankingResponse>;
+  getUserRanking: (name: string, subjectId?: string) => Promise<RankingResponse>;
   getUserEntries: (name: string) => LeaderboardEntry[];
   getUsersWithTotalPoints: () => UserWithTotalPoints[];
   recalculateTotalPoints: () => void;
@@ -262,26 +261,16 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
     // This is just to prevent accidental double-submissions, not to prevent legitimate new entries
     const oneMinuteAgo = Date.now() - 1 * 60 * 1000;
 
-    // Enhanced duplicate check that considers userId if available
-    const exactDuplicate = state.entries.some(existingEntry => {
-      // If both entries have userIds, use that for comparison first
-      if (entry.userId && existingEntry.userId) {
-        // If different users, not a duplicate
-        if (entry.userId !== existingEntry.userId) return false;
-      } else {
-        // Otherwise, fall back to name (case-insensitive)
-        if (existingEntry.name.toLowerCase() !== entry.name.toLowerCase()) return false;
-      }
-
-      // Now check other fields for an exact match
-      return existingEntry.subjectId === entry.subjectId &&
-        existingEntry.score === entry.score &&
-        existingEntry.totalQuestions === entry.totalQuestions &&
-        existingEntry.percentage === entry.percentage &&
-        // Only check very recent entries
-        ((typeof existingEntry.timestamp === 'number' && existingEntry.timestamp > oneMinuteAgo) ||
-         (existingEntry.timestamp instanceof Date && existingEntry.timestamp.getTime() > oneMinuteAgo));
-    });
+    const exactDuplicate = state.entries.some(existingEntry =>
+      existingEntry.name.toLowerCase() === entry.name.toLowerCase() &&
+      existingEntry.subjectId === entry.subjectId &&
+      existingEntry.score === entry.score &&
+      existingEntry.totalQuestions === entry.totalQuestions &&
+      existingEntry.percentage === entry.percentage &&
+      // Only check very recent entries
+      ((typeof existingEntry.timestamp === 'number' && existingEntry.timestamp > oneMinuteAgo) ||
+       (existingEntry.timestamp instanceof Date && existingEntry.timestamp.getTime() > oneMinuteAgo))
+    );
 
     if (exactDuplicate) {
       console.log('Prevented exact duplicate entry submission (within the last minute)');
@@ -383,29 +372,19 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
   // Get user ranking - now including total points
   const getUserRanking = async (
     name: string,
-    subjectId?: string,
-    userId?: string
+    subjectId?: string
   ): Promise<RankingResponse> => {
     try {
-      // Construct the API endpoint URL with any provided parameters
-      let endpoint = API_ENDPOINTS.LEADERBOARD.GET_RANKING(name, subjectId);
-
-      // Add userId to the URL if provided
-      if (userId) {
-        endpoint += endpoint.includes('?') ? `&userId=${userId}` : `?userId=${userId}`;
-      }
-
-      const response = await apiFetch<RankingResponse>(endpoint);
+      const response = await apiFetch<RankingResponse>(
+        API_ENDPOINTS.LEADERBOARD.GET_RANKING(name, subjectId)
+      );
 
       // Add total points if not provided by the API
       if (!response.totalPoints) {
-        // Use userId in the filter if available for more accurate matching
-        const filterPredicate = userId
-          ? (entry: LeaderboardEntry) => entry.userId === userId
-          : (entry: LeaderboardEntry) => entry.name.toLowerCase() === name.toLowerCase();
-
         // Calculate total points from all entries by this user
-        const userEntries = state.entries.filter(filterPredicate);
+        const userEntries = state.entries.filter(
+          entry => entry.name.toLowerCase() === name.toLowerCase()
+        );
 
         // Sum up ALL points from ALL entries
         let totalPoints = 0;
@@ -424,12 +403,10 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
       let filteredEntries = state.entries;
 
       // For overall ranking with total points
-      // Calculate from all entries by the user - using userId if available
-      const filterPredicate = userId
-        ? (entry: LeaderboardEntry) => entry.userId === userId
-        : (entry: LeaderboardEntry) => entry.name.toLowerCase() === name.toLowerCase();
-
-      const userEntries = state.entries.filter(filterPredicate);
+      // Calculate from all entries by the user
+      const userEntries = state.entries.filter(
+        entry => entry.name.toLowerCase() === name.toLowerCase()
+      );
 
       // Sum up ALL points
       let totalPoints = 0;
@@ -445,9 +422,8 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
         (a, b) => Number(b.percentage) - Number(a.percentage)
       );
 
-      // Find user's index in sorted entries - use userId if available
-      const userEntryIndex = sortedEntries.findIndex(entry =>
-        userId ? entry.userId === userId : entry.name.toLowerCase() === name.toLowerCase()
+      const userEntryIndex = sortedEntries.findIndex(
+        entry => entry.name.toLowerCase() === name.toLowerCase()
       );
 
       return {

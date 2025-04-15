@@ -424,7 +424,6 @@ const Practice = () => {
   // Leaderboard-related state
   const [showNamePrompt, setShowNamePrompt] = useState(false);
   const [studentName, setStudentName] = useState<string | null>(null);
-  const [studentId, setStudentId] = useState<string | null>(null);
   const [leaderboardEntryAdded, setLeaderboardEntryAdded] = useState(false);
   const [isAddingToLeaderboard, setIsAddingToLeaderboard] = useState(false);
 
@@ -460,15 +459,10 @@ const Practice = () => {
       setQuizCompleted(false);
 
       // Show name prompt when practice set loads
-      // Check if there's already a saved name and ID
+      // Check if there's already a saved name
       const savedName = localStorage.getItem("studentName");
-      const savedId = localStorage.getItem("studentUserId");
-
       if (savedName) {
         setStudentName(savedName);
-        if (savedId) {
-          setStudentId(savedId);
-        }
       } else {
         setShowNamePrompt(true);
       }
@@ -531,13 +525,10 @@ const Practice = () => {
   };
 
   // Handle name prompt close
-  const handleNamePromptClose = (name: string | null, userId?: string) => {
+  const handleNamePromptClose = (name: string | null) => {
     setShowNamePrompt(false);
     if (name) {
       setStudentName(name);
-      if (userId) {
-        setStudentId(userId);
-      }
     }
   };
 
@@ -635,8 +626,7 @@ const Practice = () => {
             subjectId: subject.id,
             score: scoreData.score,
             totalQuestions: scoreData.total,
-            percentage: scoreData.percentage,
-            userId: studentId || undefined // Include userId if available
+            percentage: scoreData.percentage
           };
 
           await addLeaderboardEntry(uniqueScore);
@@ -698,7 +688,7 @@ const Practice = () => {
     return () => {
       isMounted = false;
     };
-  }, [quizCompleted, studentName, studentId, leaderboardEntryAdded, isAddingToLeaderboard, addLeaderboardEntry, subject.id, scoreData, refreshLeaderboard]);
+  }, [quizCompleted, studentName, leaderboardEntryAdded, isAddingToLeaderboard, addLeaderboardEntry, subject.id, scoreData, refreshLeaderboard]);
 
   // Determine if the current answer is valid for submission
   const isCurrentAnswerValid = () => {
@@ -808,7 +798,6 @@ const Practice = () => {
               <div className="mt-2 max-h-[50vh] overflow-y-auto">
                 <LeaderboardRankingDisplay
                   studentName={studentName}
-                  studentId={studentId} // Pass studentId to component
                   subjectId={subject.id}
                   score={scoreData.score}
                   total={scoreData.total}
