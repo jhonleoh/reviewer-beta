@@ -149,7 +149,7 @@ const calculateUsersWithTotalPoints = (entries: LeaderboardEntry[]): UserWithTot
     // Get unique subjects (to avoid counting duplicates for averages)
     const uniqueSubjects = new Set(sortedEntries.map(entry => entry.subjectId));
 
-    // CHANGE 1: First calculate total points from ALL entries
+    // Calculate total points from ALL entries
     let totalPoints = 0;
     sortedEntries.forEach(entry => {
       totalPoints += entry.score;
@@ -180,7 +180,7 @@ const calculateUsersWithTotalPoints = (entries: LeaderboardEntry[]): UserWithTot
 
     return {
       name: sortedEntries[0].name, // Use the original casing from the first entry
-      totalPoints, // This now includes ALL points
+      totalPoints, // This includes ALL points from all entries
       totalQuestions: totalQuestionsForAverage, // Keep this as best scores for calculation purposes
       averagePercentage: totalQuestionsForAverage > 0 ? (totalPointsForAverage / totalQuestionsForAverage) * 100 : 0,
       subjectCount: uniqueSubjects.size,
@@ -380,13 +380,18 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
 
       // Add total points if not provided by the API
       if (!response.totalPoints) {
-        const userTotalPoints = state.usersWithTotalPoints.find(
-          user => user.name.toLowerCase() === name.toLowerCase()
+        // Calculate total points from all entries by this user
+        const userEntries = state.entries.filter(
+          entry => entry.name.toLowerCase() === name.toLowerCase()
         );
 
-        if (userTotalPoints) {
-          response.totalPoints = userTotalPoints.totalPoints;
-        }
+        // Sum up ALL points from ALL entries
+        let totalPoints = 0;
+        userEntries.forEach(entry => {
+          totalPoints += entry.score;
+        });
+
+        response.totalPoints = totalPoints;
       }
 
       return response;
@@ -395,19 +400,21 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
 
       // Fallback to calculating ranking from state.entries if API fails
       let filteredEntries = state.entries;
+
+      // For overall ranking with total points
+      // Calculate from all entries by the user
+      const userEntries = state.entries.filter(
+        entry => entry.name.toLowerCase() === name.toLowerCase()
+      );
+
+      // Sum up ALL points
       let totalPoints = 0;
+      userEntries.forEach(entry => {
+        totalPoints += entry.score;
+      });
 
       if (subjectId) {
         filteredEntries = filteredEntries.filter(entry => entry.subjectId === subjectId);
-      } else {
-        // For overall ranking, get the total points from usersWithTotalPoints
-        const userTotalPoints = state.usersWithTotalPoints.find(
-          user => user.name.toLowerCase() === name.toLowerCase()
-        );
-
-        if (userTotalPoints) {
-          totalPoints = userTotalPoints.totalPoints;
-        }
       }
 
       const sortedEntries = [...filteredEntries].sort(

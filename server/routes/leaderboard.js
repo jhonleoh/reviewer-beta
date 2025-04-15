@@ -54,21 +54,24 @@ router.get('/ranking/:name', async (req, res) => {
       name: { $regex: new RegExp(`^${name}$`, 'i') }
     }).sort({ timestamp: -1 });
 
-    // Calculate total points (best score per subject)
-    const bestScoreBySubject = {};
+    // Calculate total points from ALL entries (accumulate all points)
     let totalPoints = 0;
+    let bestScoreBySubject = {};
     let totalQuestions = 0;
 
+    // Sum all points from all entries
     userEntries.forEach(entry => {
+      totalPoints += entry.score;
+
+      // Still track best scores per subject for other calculations
       if (!bestScoreBySubject[entry.subjectId] ||
           entry.percentage > bestScoreBySubject[entry.subjectId].percentage) {
         bestScoreBySubject[entry.subjectId] = entry;
       }
     });
 
-    // Sum up the best scores
+    // Sum up the questions from best scores for consistency in percentage calculations
     Object.values(bestScoreBySubject).forEach(entry => {
-      totalPoints += entry.score;
       totalQuestions += entry.totalQuestions;
     });
 
@@ -112,19 +115,24 @@ router.get('/history/:name', async (req, res) => {
 
     // Calculate total stats
     const bestScoreBySubject = {};
+    let totalPoints = 0;
 
+    // Sum ALL points from ALL entries
     entries.forEach(entry => {
+      // Add to total points
+      totalPoints += entry.score;
+
+      // Track best score per subject for average calculation
       if (!bestScoreBySubject[entry.subjectId] ||
           entry.percentage > bestScoreBySubject[entry.subjectId].percentage) {
         bestScoreBySubject[entry.subjectId] = entry;
       }
     });
 
-    let totalPoints = 0;
     let totalQuestions = 0;
 
+    // Sum questions from best scores for average calculation
     Object.values(bestScoreBySubject).forEach(entry => {
-      totalPoints += entry.score;
       totalQuestions += entry.totalQuestions;
     });
 
@@ -164,7 +172,6 @@ router.get('/top-users/:limit?', async (req, res) => {
           entries: [],
           subjectScores: {},
           totalPoints: 0,
-          totalPointsForAverage: 0,
           totalQuestions: 0,
           latestTimestamp: entry.timestamp
         };
@@ -172,7 +179,7 @@ router.get('/top-users/:limit?', async (req, res) => {
 
       userMap[normalizedName].entries.push(entry);
 
-      // Add points from every entry
+      // Add points from every entry - this accumulates ALL points
       userMap[normalizedName].totalPoints += entry.score;
 
       // Update latest timestamp

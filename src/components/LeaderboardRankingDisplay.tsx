@@ -62,18 +62,25 @@ const LeaderboardRankingDisplay = ({
         entry => entry.name.toLowerCase() === studentName.toLowerCase()
       );
 
-      // Group by subject and keep best score
+      // For calculating best scores per subject (used for ranking)
       const bestScoreBySubject: Record<string, LeaderboardEntry> = {};
+
+      // Add ALL points from all entries to totalPoints
       userEntries.forEach(entry => {
+        // Add to total points (accumulated from all entries)
+        totalPoints += entry.score;
+
+        // Track best score per subject for ranking purposes
         if (!bestScoreBySubject[entry.subjectId] ||
             entry.percentage > bestScoreBySubject[entry.subjectId].percentage) {
           bestScoreBySubject[entry.subjectId] = entry;
         }
       });
 
-      // Sum up best scores
+      // Sum up best scores (for ranking display)
+      let rankingPoints = 0;
       Object.values(bestScoreBySubject).forEach(entry => {
-        totalPoints += entry.score;
+        rankingPoints += entry.score;
         totalQuestions += entry.totalQuestions;
       });
 
