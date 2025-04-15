@@ -421,6 +421,9 @@ const Practice = () => {
   const [showResults, setShowResults] = useState(false);
   const [quizCompleted, setQuizCompleted] = useState(false);
 
+  // Add a new state to track auto-advancing to results
+  const [autoAdvancing, setAutoAdvancing] = useState(false);
+
   // Leaderboard-related state
   const [showNamePrompt, setShowNamePrompt] = useState(false);
   const [studentName, setStudentName] = useState<string | null>(null);
@@ -502,6 +505,16 @@ const Practice = () => {
   // Handle submitting the current answer
   const handleSubmit = () => {
     setIsSubmitted(true);
+
+    // If this is the last question, automatically show results after a short delay
+    if (currentQuestionIndex === practiceSet.questions.length - 1) {
+      // Hide any buttons by setting a flag
+      setAutoAdvancing(true);
+
+      setTimeout(() => {
+        handleNext();
+      }, 800); // Reduced from 1500ms to 800ms for faster transition to results
+    }
   };
 
   // Move to the next question
@@ -638,13 +651,8 @@ const Practice = () => {
             console.log('Successfully added entry to leaderboard');
             setLeaderboardEntryAdded(true);
 
-            // Force refresh the leaderboard data to update the displayed points
-            setTimeout(() => {
-              if (isMounted) {
-                console.log('Refreshing leaderboard data to update points...');
-                refreshLeaderboard();
-              }
-            }, 1000);
+            // Force refresh the leaderboard data to update the displayed points immediately
+            refreshLeaderboard();
           }
         }
       } catch (error) {
@@ -662,9 +670,10 @@ const Practice = () => {
       }
     };
 
-    // Use a small delay to ensure state is settled before adding to leaderboard
+    // Use a smaller delay to ensure state is settled before adding to leaderboard
     if (quizCompleted && studentName && !leaderboardEntryAdded && !addEntryInProgress) {
-      const timeoutId = setTimeout(addEntryToLeaderboard, 300);
+      // Reduced timeout from 300ms to 100ms for faster response
+      const timeoutId = setTimeout(addEntryToLeaderboard, 100);
       return () => {
         clearTimeout(timeoutId);
         isMounted = false;
@@ -679,7 +688,7 @@ const Practice = () => {
           setIsAddingToLeaderboard(false);
           setLeaderboardEntryAdded(true);
         }
-      }, 3000); // Force resolve after 3 seconds
+      }, 2000); // Force resolve after 2 seconds (reduced from 3 seconds)
 
       return () => {
         clearTimeout(forceResolveTimeout);
@@ -760,13 +769,16 @@ const Practice = () => {
               Submit Answer
             </Button>
           ) : (
-            <Button
-              onClick={handleNext}
-              size="sm"
-              className="w-full text-xs md:w-auto md:text-sm"
-            >
-              {currentQuestionIndex < practiceSet.questions.length - 1 ? "Next Question" : "See Results"}
-            </Button>
+            // Only show the Next/See Results button if not auto-advancing
+            !autoAdvancing && (
+              <Button
+                onClick={handleNext}
+                size="sm"
+                className="w-full text-xs md:w-auto md:text-sm"
+              >
+                {currentQuestionIndex < practiceSet.questions.length - 1 ? "Next Question" : "See Results"}
+              </Button>
+            )
           )}
         </CardFooter>
       </Card>
@@ -778,6 +790,9 @@ const Practice = () => {
           // Only allow closing via the explicit "Return to Subject" button
           // Prevent closing by clicking outside or pressing escape
           if (open === false) {
+            // Allow closing with explicit button click
+            navigate(`/subject/${subject.id}`);
+            setShowResults(false);
             return;
           }
           setShowResults(open);

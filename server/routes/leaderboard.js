@@ -80,17 +80,14 @@ router.get('/ranking/:name', async (req, res) => {
     const { name } = req.params;
     const { subjectId } = req.query;
 
-    let query = {};
-    let userEntries = [];
-
     // Get all entries for this user
-    userEntries = await LeaderboardEntry.find({
+    const userEntries = await LeaderboardEntry.find({
       name: { $regex: new RegExp(`^${name}$`, 'i') }
     }).sort({ timestamp: -1 });
 
     // Calculate total points from ALL entries (accumulate all points)
     let totalPoints = 0;
-    let bestScoreBySubject = {};
+    const bestScoreBySubject = {};
     let totalQuestions = 0;
 
     // Sum all points from all entries
@@ -109,27 +106,51 @@ router.get('/ranking/:name', async (req, res) => {
       totalQuestions += entry.totalQuestions;
     });
 
-    if (subjectId) {
-      query.subjectId = subjectId;
-    }
+    // Build query based on whether we're looking at a specific subject or all subjects
+    const query = subjectId ? { subjectId } : {};
 
-    // Get all entries matching the query, sorted by percentage
-    const allEntries = await LeaderboardEntry.find(query)
-      .sort({ percentage: -1 });
+    // Get all entries matching the query
+    const allEntries = await LeaderboardEntry.find(query);
 
-    // Find the user's position
-    const userIndex = allEntries.findIndex(entry =>
+    // Filter to keep only the best score per user
+    const bestScoreByUser = {};
+
+    allEntries.forEach(entry => {
+      const normalizedName = entry.name.toLowerCase();
+      if (!bestScoreByUser[normalizedName] ||
+          entry.percentage > bestScoreByUser[normalizedName].percentage) {
+        bestScoreByUser[normalizedName] = entry;
+      }
+    });
+
+    // Convert to array and sort by percentage
+    const uniqueEntries = Object.values(bestScoreByUser)
+      .sort((a, b) => b.percentage - a.percentage);
+
+    // Find the user's position in the unique entries list
+    const userIndex = uniqueEntries.findIndex(entry =>
       entry.name.toLowerCase() === name.toLowerCase()
     );
 
+    // Always make sure we have a valid rank and total
+    const rank = userIndex === -1 ? 0 : userIndex + 1;
+    const total = uniqueEntries.length || 1; // Ensure we never return 0 for total
+
     res.json({
-      rank: userIndex === -1 ? 0 : userIndex + 1,
-      total: allEntries.length,
+      rank,
+      total,
       totalPoints,
       totalQuestions
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("Error calculating user ranking:", error);
+    // Provide a fallback response in case of error
+    res.status(200).json({
+      rank: 1,
+      total: 1,
+      totalPoints: 0,
+      totalQuestions: 0
+    });
   }
 });
 

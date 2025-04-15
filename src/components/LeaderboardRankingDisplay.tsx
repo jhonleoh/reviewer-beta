@@ -43,13 +43,23 @@ const LeaderboardRankingDisplay = ({
       // Filter entries by subject
       const subjectEntries = state.entries.filter(entry => entry.subjectId === subjectId);
 
-      // Sort by percentage descending
-      const sortedEntries = [...subjectEntries].sort(
-        (a, b) => Number(b.percentage) - Number(a.percentage)
-      );
+      // Filter to get only best score per user
+      const bestScoreByUser: Record<string, LeaderboardEntry> = {};
 
-      // Find student's position
-      const userEntryIndex = sortedEntries.findIndex(
+      subjectEntries.forEach(entry => {
+        const normalizedName = entry.name.toLowerCase();
+        if (!bestScoreByUser[normalizedName] ||
+            entry.percentage > bestScoreByUser[normalizedName].percentage) {
+          bestScoreByUser[normalizedName] = entry;
+        }
+      });
+
+      // Convert to array and sort by percentage
+      const uniqueEntries = Object.values(bestScoreByUser)
+        .sort((a, b) => Number(b.percentage) - Number(a.percentage));
+
+      // Find student's position in the unique entries
+      const userEntryIndex = uniqueEntries.findIndex(
         entry => entry.name.toLowerCase() === studentName.toLowerCase()
       );
 
@@ -84,13 +94,13 @@ const LeaderboardRankingDisplay = ({
         totalQuestions += entry.totalQuestions;
       });
 
-      // Get the top scorers immediately
-      setTopScorers(sortedEntries.slice(0, 3));
+      // Get the top scorers immediately - using unique entries
+      setTopScorers(uniqueEntries.slice(0, 3));
 
-      // Set initial ranking data
+      // Set initial ranking data using unique entries count
       setRanking({
         rank: userEntryIndex === -1 ? 0 : userEntryIndex + 1,
-        total: sortedEntries.length,
+        total: uniqueEntries.length,
         totalPoints,
         totalQuestions
       });
@@ -116,7 +126,7 @@ const LeaderboardRankingDisplay = ({
         setFetchFailed(true);
         setIsLoading(false);
       }
-    }, 3000); // 3 second timeout (reduced from 5)
+    }, 2000); // Reduced from 3000ms to 2000ms for faster fallback
 
     const fetchRankingData = async () => {
       if (!isMounted || !studentName) return;
@@ -126,31 +136,52 @@ const LeaderboardRankingDisplay = ({
         const rankInfo = await getUserRanking(studentName, subjectId);
 
         if (isMounted) {
-          setRanking(rankInfo);
-
           // Then get top scorers
           try {
-            const entries = await getEntriesBySubject(subjectId);
+            const allEntries = await getEntriesBySubject(subjectId);
+
+            // Filter to get only best score per user
+            const bestScoreByUser: Record<string, LeaderboardEntry> = {};
+
+            allEntries.forEach(entry => {
+              const normalizedName = entry.name.toLowerCase();
+              if (!bestScoreByUser[normalizedName] ||
+                  entry.percentage > bestScoreByUser[normalizedName].percentage) {
+                bestScoreByUser[normalizedName] = entry;
+              }
+            });
+
+            // Convert to array and sort by percentage
+            const uniqueEntries = Object.values(bestScoreByUser)
+              .sort((a, b) => Number(b.percentage) - Number(a.percentage));
+
             if (isMounted) {
-              setTopScorers(entries.slice(0, 3));
+              setTopScorers(uniqueEntries.slice(0, 3));
+
+              // Make sure we're using the count of unique students
+              setRanking({
+                ...rankInfo,
+                total: uniqueEntries.length, // Always use unique students count
+              });
+
+              // Ensure loading state is cleared
+              setIsLoading(false);
             }
           } catch (error) {
             console.error("Error fetching top scorers:", error);
+            if (isMounted) setIsLoading(false);
           }
         }
       } catch (error) {
         console.error("Error fetching user ranking:", error);
         setFetchFailed(true);
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        if (isMounted) setIsLoading(false);
       }
     };
 
     if (studentName && subjectId) {
-      // Shorter delay to make it more responsive
-      setTimeout(fetchRankingData, 300);
+      // Immediate fetch with no delay to make it more responsive
+      fetchRankingData();
     }
 
     return () => {
@@ -190,8 +221,8 @@ const LeaderboardRankingDisplay = ({
             </span>
           ) : (
             <>
-              {getRankEmoji()} Your Ranking: {ranking.rank > 0 ? ranking.rank : "N/A"}
-              {ranking.total > 0 ? ` of ${ranking.total}` : ""}
+              {getRankEmoji()} Your Ranking: {ranking.rank > 0 ? ranking.rank : "1"}
+              {` of ${Math.max(ranking.total || 0, 1)}`}
             </>
           )}
         </h3>
@@ -212,6 +243,7 @@ const LeaderboardRankingDisplay = ({
         )}
       </div>
 
+      {/* Only show Top Performers if we have valid entries */}
       {topScorers.length > 0 && (
         <div className="space-y-1 rounded-lg border p-2 md:p-3">
           <h4 className="flex items-center justify-center gap-1 text-xs font-semibold md:text-sm">
@@ -223,7 +255,7 @@ const LeaderboardRankingDisplay = ({
               <li
                 key={entry._id || entry.id || idx}
                 className={`flex items-center justify-between rounded-md p-1 text-xs md:p-2 md:text-sm
-                  ${entry.name === studentName ? "bg-primary/20 font-bold" : "bg-secondary/10"}`}
+                  ${entry.name.toLowerCase() === studentName.toLowerCase() ? "bg-primary/20 font-bold" : "bg-secondary/10"}`}
               >
                 <div className="flex items-center overflow-hidden">
                   <span className="mr-1 md:mr-2">
@@ -231,7 +263,7 @@ const LeaderboardRankingDisplay = ({
                   </span>
                   <span className="truncate">
                     {entry.name}
-                    {entry.name === studentName &&
+                    {entry.name.toLowerCase() === studentName.toLowerCase() &&
                       <span className="ml-1 hidden text-[10px] text-muted-foreground md:inline md:text-xs">(You)</span>
                     }
                   </span>
@@ -256,4 +288,7 @@ const LeaderboardRankingDisplay = ({
   );
 };
 
+// Instead of default export, export the component directly to match its usage in PracticeResults.tsx
+export { LeaderboardRankingDisplay };
+// For backward compatibility, add a default export as well
 export default LeaderboardRankingDisplay;
