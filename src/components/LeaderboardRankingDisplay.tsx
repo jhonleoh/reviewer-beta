@@ -55,9 +55,8 @@ const LeaderboardRankingDisplay = ({
 
       // Calculate total points for this student
       let totalPoints = 0;
-      let totalQuestions = 0;
 
-      // Find all entries for this student and calculate best score per subject
+      // Find all entries for this student and accumulate points
       const userEntries = state.entries.filter(
         entry => entry.name.toLowerCase() === studentName.toLowerCase()
       );
@@ -78,9 +77,8 @@ const LeaderboardRankingDisplay = ({
       });
 
       // Sum up best scores (for ranking display)
-      let rankingPoints = 0;
+      let totalQuestions = 0;
       Object.values(bestScoreBySubject).forEach(entry => {
-        rankingPoints += entry.score;
         totalQuestions += entry.totalQuestions;
       });
 

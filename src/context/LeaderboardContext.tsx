@@ -255,7 +255,7 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
     return () => clearInterval(pollInterval);
   }, []);
 
-  // Add a new leaderboard entry via API - with improved duplicate prevention and faster state updates
+  // Add a new leaderboard entry via API - with improved score accumulation
   const addLeaderboardEntry = async (entry: Omit<LeaderboardEntry, "_id" | "id" | "timestamp">) => {
     // First, check for exact duplicates in the very recent entries (last 1 minute)
     // This is just to prevent accidental double-submissions, not to prevent legitimate new entries

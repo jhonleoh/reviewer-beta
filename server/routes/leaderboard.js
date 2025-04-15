@@ -237,7 +237,7 @@ router.get('/top-users/:limit?', async (req, res) => {
   }
 });
 
-// Add a new leaderboard entry with strict duplicate prevention
+// Add a new leaderboard entry with proper score accumulation
 router.post('/', async (req, res) => {
   try {
     const { name, subjectId, score, totalQuestions, percentage } = req.body;
@@ -248,6 +248,7 @@ router.post('/', async (req, res) => {
     const normalizedName = name.trim().toLowerCase();
 
     // Check for exact duplicate entry in the last 5 minutes (same score, same time)
+    // This is just to prevent accidental double submissions, not to prevent new entries
     const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
 
     console.log(`Checking for exact duplicates since ${fiveMinutesAgo.toISOString()}`);
@@ -281,8 +282,7 @@ router.post('/', async (req, res) => {
       console.log(`No previous entries found for ${name}`);
     }
 
-    // No duplicate found, always create a new entry
-    // This allows users to accumulate points by playing multiple times
+    // Create a new entry - always allow new entries to enable score accumulation
     const entry = new LeaderboardEntry({
       name,
       subjectId,
