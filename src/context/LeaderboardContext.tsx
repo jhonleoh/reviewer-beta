@@ -1,19 +1,20 @@
-import React, { createContext, useContext, type ReactNode, useReducer, useEffect } from 'react';
-import { API_ENDPOINTS, apiFetch } from '../config/apiConfig';
+import type React from "react";
+import { createContext, useContext, useReducer, useEffect, type ReactNode } from "react";
+import { API_ENDPOINTS, apiFetch } from "@/config/apiConfig";
 
-// Leaderboard entry type definition
+// Define types for leaderboard entries
 export interface LeaderboardEntry {
-  id: string;
-  _id?: string;
+  _id?: string; // MongoDB ID
+  id?: string; // Client-side ID (for legacy data)
   name: string;
   subjectId: string;
   score: number;
   totalQuestions: number;
   percentage: number;
-  timestamp: number | Date;
+  timestamp: Date | number; // Date from server, number from client
 }
 
-// User with total points type definition
+// New interface for user with accumulated points
 export interface UserWithTotalPoints {
   name: string;
   totalPoints: number;
@@ -21,101 +22,99 @@ export interface UserWithTotalPoints {
   averagePercentage: number;
   subjectCount: number;
   entries: LeaderboardEntry[];
-  latestTimestamp: number | Date;
+  latestTimestamp: Date | number;
 }
 
-// User points from the dedicated UserPoints collection
-export interface UserPoints {
-  name: string;
-  totalPoints: number;
-  totalQuestions: number;
-  lastUpdated?: Date;
-}
-
-// Ranking response type
-export interface RankingResponse {
+// For API responses
+interface RankingResponse {
   rank: number;
   total: number;
-  totalPoints: number;
-  userPoints?: UserPoints;
+  totalPoints?: number; // Added for accumulated points
 }
 
-// History response type
-export interface HistoryResponse {
-  entries: LeaderboardEntry[];
-  stats: {
-    totalEntries: number;
-    totalPoints: number;
-    totalQuestions: number;
-    averagePercentage: number;
-    uniqueSubjects: number;
-  };
-}
-
-// Entry addition response
-export interface EntryAdditionResponse {
-  entry: LeaderboardEntry;
-  userPoints: UserPoints;
-}
-
-// State interface
+// Define the leaderboard state
 interface LeaderboardState {
   entries: LeaderboardEntry[];
-  usersWithTotalPoints: UserWithTotalPoints[];
+  usersWithTotalPoints: UserWithTotalPoints[]; // New field for accumulated points
   isLoading: boolean;
   error: string | null;
   lastUpdated: number;
 }
 
-// Action types
-type LeaderboardAction =
-  | { type: 'SET_ENTRIES'; payload: LeaderboardEntry[] }
-  | { type: 'ADD_ENTRY'; payload: LeaderboardEntry }
-  | { type: 'SET_USERS_WITH_TOTAL_POINTS'; payload: UserWithTotalPoints[] }
-  | { type: 'SET_LOADING'; payload: boolean }
-  | { type: 'SET_ERROR'; payload: string | null }
-  | { type: 'SET_LAST_UPDATED'; payload: number };
+// Define action types
+type Action =
+  | { type: "ADD_ENTRY"; payload: LeaderboardEntry }
+  | { type: "SET_ENTRIES"; payload: LeaderboardEntry[] }
+  | { type: "SET_USERS_WITH_TOTAL"; payload: UserWithTotalPoints[] }
+  | { type: "SET_LOADING"; payload: boolean }
+  | { type: "SET_ERROR"; payload: string | null }
+  | { type: "SET_LAST_UPDATED"; payload: number };
 
 // Initial state
 const initialState: LeaderboardState = {
   entries: [],
   usersWithTotalPoints: [],
-  isLoading: false,
+  isLoading: true,
   error: null,
-  lastUpdated: Date.now(),
+  lastUpdated: 0,
 };
 
+// Create context
+const LeaderboardContext = createContext<{
+  state: LeaderboardState;
+  dispatch: React.Dispatch<Action>;
+  addLeaderboardEntry: (entry: Omit<LeaderboardEntry, "_id" | "id" | "timestamp">) => Promise<void>;
+  getEntriesBySubject: (subjectId: string) => Promise<LeaderboardEntry[]>;
+  getTopEntries: (limit?: number) => Promise<LeaderboardEntry[]>;
+  getUserRanking: (name: string, subjectId?: string) => Promise<RankingResponse>;
+  getUserEntries: (name: string) => LeaderboardEntry[];
+  getUsersWithTotalPoints: () => UserWithTotalPoints[];
+  recalculateTotalPoints: () => void;
+  refreshLeaderboard: () => Promise<void>;
+}>({
+  state: initialState,
+  dispatch: () => undefined,
+  addLeaderboardEntry: async () => undefined,
+  getEntriesBySubject: async () => [],
+  getTopEntries: async () => [],
+  getUserRanking: async () => ({ rank: 0, total: 0 }),
+  getUserEntries: () => [],
+  getUsersWithTotalPoints: () => [],
+  recalculateTotalPoints: () => undefined,
+  refreshLeaderboard: async () => undefined,
+});
+
 // Reducer function
-const reducer = (state: LeaderboardState, action: LeaderboardAction): LeaderboardState => {
+const reducer = (state: LeaderboardState, action: Action): LeaderboardState => {
   switch (action.type) {
-    case 'SET_ENTRIES':
+    case "ADD_ENTRY":
+      return {
+        ...state,
+        entries: [...state.entries, action.payload],
+        lastUpdated: Date.now(),
+      };
+    case "SET_ENTRIES":
       return {
         ...state,
         entries: action.payload,
         lastUpdated: Date.now(),
       };
-    case 'ADD_ENTRY':
-      return {
-        ...state,
-        entries: [action.payload, ...state.entries],
-        lastUpdated: Date.now(),
-      };
-    case 'SET_USERS_WITH_TOTAL_POINTS':
+    case "SET_USERS_WITH_TOTAL":
       return {
         ...state,
         usersWithTotalPoints: action.payload,
       };
-    case 'SET_LOADING':
+    case "SET_LOADING":
       return {
         ...state,
         isLoading: action.payload,
       };
-    case 'SET_ERROR':
+    case "SET_ERROR":
       return {
         ...state,
         error: action.payload,
       };
-    case 'SET_LAST_UPDATED':
+    case "SET_LAST_UPDATED":
       return {
         ...state,
         lastUpdated: action.payload,
@@ -200,81 +199,67 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
 
   // Calculate accumulated points whenever entries change
   useEffect(() => {
-    if (state.entries.length > 0) {
-      const usersWithTotalPoints = calculateUsersWithTotalPoints(state.entries);
-      dispatch({ type: 'SET_USERS_WITH_TOTAL_POINTS', payload: usersWithTotalPoints });
-    }
+    recalculateTotalPoints();
   }, [state.entries]);
 
-  // Fetch leaderboard data on mount
-  useEffect(() => {
-    fetchLeaderboardEntries();
+  // Function to recalculate total points
+  const recalculateTotalPoints = () => {
+    const usersWithTotal = calculateUsersWithTotalPoints(state.entries);
+    dispatch({ type: "SET_USERS_WITH_TOTAL", payload: usersWithTotal });
+  };
 
-    // Poll for updates every 5 minutes
-    const pollInterval = setInterval(() => {
-      fetchLeaderboardEntries();
-    }, 5 * 60 * 1000);
+  // Load all leaderboard entries from the API on mount
+  const fetchLeaderboardEntries = async () => {
+    dispatch({ type: "SET_LOADING", payload: true });
+    dispatch({ type: "SET_ERROR", payload: null });
 
-    return () => clearInterval(pollInterval);
-  }, []);
+    try {
+      const entries = await apiFetch<LeaderboardEntry[]>(API_ENDPOINTS.LEADERBOARD.GET_ALL);
+      dispatch({ type: "SET_ENTRIES", payload: entries });
+    } catch (error) {
+      console.error("Error fetching leaderboard data:", error);
+      dispatch({ type: "SET_ERROR", payload: "Failed to fetch leaderboard data" });
+
+      // If API fails, try to use local storage as a fallback
+      try {
+        const savedEntries = localStorage.getItem("leaderboardEntries");
+        if (savedEntries) {
+          const parsedEntries = JSON.parse(savedEntries);
+          dispatch({ type: "SET_ENTRIES", payload: parsedEntries });
+        }
+      } catch (localError) {
+        console.error("Error loading local leaderboard data:", localError);
+      }
+    } finally {
+      dispatch({ type: "SET_LOADING", payload: false });
+    }
+  };
 
   // Function to refresh leaderboard data
   const refreshLeaderboard = async () => {
     await fetchLeaderboardEntries();
   };
 
-  // Fetch leaderboard data from API
-  const fetchLeaderboardEntries = async () => {
-    dispatch({ type: 'SET_LOADING', payload: true });
+  // Fetch leaderboard data on mount
+  useEffect(() => {
+    fetchLeaderboardEntries();
 
-    try {
-      const entries = await apiFetch<LeaderboardEntry[]>(API_ENDPOINTS.LEADERBOARD.GET_ALL);
-      console.log(`Fetched ${entries.length} leaderboard entries`);
-
-      dispatch({ type: 'SET_ENTRIES', payload: entries });
-      dispatch({ type: 'SET_ERROR', payload: null });
-    } catch (error) {
-      console.error('Error fetching leaderboard entries:', error);
-
-      // Try to load from localStorage as fallback
-      try {
-        const storedEntries = localStorage.getItem('leaderboardEntries');
-        if (storedEntries) {
-          const entries = JSON.parse(storedEntries) as LeaderboardEntry[];
-          dispatch({ type: 'SET_ENTRIES', payload: entries });
-        }
-      } catch (storageError) {
-        console.error('Error loading from localStorage:', storageError);
+    // Set up a polling interval to refresh data
+    const pollInterval = setInterval(() => {
+      // Only fetch if the last update was more than 30 seconds ago
+      if (Date.now() - state.lastUpdated > 30000) {
+        fetchLeaderboardEntries();
       }
+    }, 30000); // Poll every 30 seconds
 
-      dispatch({ type: 'SET_ERROR', payload: 'Failed to fetch leaderboard data' });
-    } finally {
-      dispatch({ type: 'SET_LOADING', payload: false });
-    }
-  };
+    return () => clearInterval(pollInterval);
+  }, []);
 
-  // Get user points from API - direct access to the dedicated UserPoints collection
-  const getUserPoints = async (name: string): Promise<UserPoints> => {
-    try {
-      return await apiFetch<UserPoints>(
-        API_ENDPOINTS.LEADERBOARD.GET_USER_POINTS(name)
-      );
-    } catch (error) {
-      console.error(`Error fetching user points for ${name}:`, error);
-      // Return default values if API call fails
-      return {
-        name,
-        totalPoints: 0,
-        totalQuestions: 0
-      };
-    }
-  };
-
-  // Add a new leaderboard entry via API with reliable point accumulation
+  // Add a new leaderboard entry via API - with improved duplicate prevention and faster state updates
   const addLeaderboardEntry = async (entry: Omit<LeaderboardEntry, "_id" | "id" | "timestamp">) => {
-    // First, check for exact duplicates in the very recent entries (last 30 seconds)
-    // This is just to prevent accidental double-submissions, not to prevent legitimate replays
-    const thirtySecondsAgo = Date.now() - 30 * 1000;
+    // First, check for exact duplicates in the very recent entries (last 1 minute)
+    // This is just to prevent accidental double-submissions, not to prevent legitimate new entries
+    const oneMinuteAgo = Date.now() - 1 * 60 * 1000;
 
     const exactDuplicate = state.entries.some(existingEntry =>
       existingEntry.name.toLowerCase() === entry.name.toLowerCase() &&
@@ -283,16 +268,16 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
       existingEntry.totalQuestions === entry.totalQuestions &&
       existingEntry.percentage === entry.percentage &&
       // Only check very recent entries
-      ((typeof existingEntry.timestamp === 'number' && existingEntry.timestamp > thirtySecondsAgo) ||
-       (existingEntry.timestamp instanceof Date && existingEntry.timestamp.getTime() > thirtySecondsAgo))
+      ((typeof existingEntry.timestamp === 'number' && existingEntry.timestamp > oneMinuteAgo) ||
+       (existingEntry.timestamp instanceof Date && existingEntry.timestamp.getTime() > oneMinuteAgo))
     );
 
     if (exactDuplicate) {
-      console.log('Prevented exact duplicate entry submission (within the last 30 seconds)');
+      console.log('Prevented exact duplicate entry submission (within the last minute)');
       return; // Don't even start the loading process
     }
 
-    dispatch({ type: 'SET_LOADING', payload: true });
+    dispatch({ type: "SET_LOADING", payload: true });
 
     // Generate a local entry immediately to improve user experience
     const localEntry = {
@@ -302,7 +287,7 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
     };
 
     // Update state immediately with the local entry
-    dispatch({ type: 'ADD_ENTRY', payload: localEntry as LeaderboardEntry });
+    dispatch({ type: "ADD_ENTRY", payload: localEntry as LeaderboardEntry });
 
     // Also update local storage right away
     try {
@@ -323,8 +308,7 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
     try {
       console.log('Submitting leaderboard entry to API:', entry);
 
-      // The server will now return both the new entry and updated user points
-      const response = await apiFetch<EntryAdditionResponse>(
+      const newEntry = await apiFetch<LeaderboardEntry>(
         API_ENDPOINTS.LEADERBOARD.ADD_ENTRY,
         {
           method: 'POST',
@@ -332,27 +316,24 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
         }
       );
 
-      console.log('Successfully added entry to leaderboard:', response);
-      console.log(`User ${entry.name} now has ${response.userPoints.totalPoints} total points`);
+      console.log('Successfully added entry to leaderboard:', newEntry);
 
       // If the API call was successful, replace the localEntry with the server entry
-      dispatch({ type: 'SET_ENTRIES', payload: state.entries.map(e =>
-        (e.id === localEntry.id) ? response.entry : e
+      dispatch({ type: "SET_ENTRIES", payload: state.entries.map(e =>
+        (e.id === localEntry.id) ? newEntry : e
       )});
 
       // Refresh data asynchronously (but don't wait for it)
       setTimeout(() => {
         fetchLeaderboardEntries().catch(console.error);
-      }, 2000); // Delayed refresh to allow UI to remain responsive
-
-      return response; // Return the response for use in components
+      }, 5000); // Delayed refresh to allow UI to remain responsive
 
     } catch (error) {
       console.error("Error adding leaderboard entry:", error);
-      dispatch({ type: 'SET_ERROR', payload: "Failed to add entry to leaderboard" });
+      dispatch({ type: "SET_ERROR", payload: "Failed to add entry to leaderboard" });
       // No need to add locally again since we already did it
     } finally {
-      dispatch({ type: 'SET_LOADING', payload: false });
+      dispatch({ type: "SET_LOADING", payload: false });
     }
   };
 
@@ -364,11 +345,15 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
       );
     } catch (error) {
       console.error(`Error fetching entries for subject ${subjectId}:`, error);
-      return [];
+
+      // Fallback to filtering state.entries if API fails
+      return state.entries
+        .filter((entry) => entry.subjectId === subjectId)
+        .sort((a, b) => Number(b.percentage) - Number(a.percentage));
     }
   };
 
-  // Get top entries
+  // Get top entries overall
   const getTopEntries = async (limit = 10): Promise<LeaderboardEntry[]> => {
     try {
       return await apiFetch<LeaderboardEntry[]>(
@@ -376,35 +361,15 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
       );
     } catch (error) {
       console.error(`Error fetching top ${limit} entries:`, error);
-      return [];
+
+      // Fallback to filtering state.entries if API fails
+      return [...state.entries]
+        .sort((a, b) => Number(b.percentage) - Number(a.percentage))
+        .slice(0, limit);
     }
   };
 
-  // Get user history
-  const getUserHistory = async (
-    name: string,
-    limit = 50
-  ): Promise<HistoryResponse> => {
-    try {
-      return await apiFetch<HistoryResponse>(
-        API_ENDPOINTS.LEADERBOARD.GET_USER_HISTORY(name, limit)
-      );
-    } catch (error) {
-      console.error(`Error fetching history for ${name}:`, error);
-      return {
-        entries: [],
-        stats: {
-          totalEntries: 0,
-          totalPoints: 0,
-          totalQuestions: 0,
-          averagePercentage: 0,
-          uniqueSubjects: 0
-        }
-      };
-    }
-  };
-
-  // Get user ranking - now using the dedicated UserPoints system
+  // Get user ranking - now including total points
   const getUserRanking = async (
     name: string,
     subjectId?: string
@@ -414,151 +379,113 @@ export const LeaderboardProvider = ({ children }: { children: ReactNode }) => {
         API_ENDPOINTS.LEADERBOARD.GET_RANKING(name, subjectId)
       );
 
-      // If totalPoints is not provided (which shouldn't happen with the new system),
-      // fetch user points directly
+      // Add total points if not provided by the API
       if (!response.totalPoints) {
-        const userPoints = await getUserPoints(name);
-        response.totalPoints = userPoints.totalPoints;
-        response.userPoints = userPoints;
+        // Calculate total points from all entries by this user
+        const userEntries = state.entries.filter(
+          entry => entry.name.toLowerCase() === name.toLowerCase()
+        );
+
+        // Sum up ALL points from ALL entries
+        let totalPoints = 0;
+        userEntries.forEach(entry => {
+          totalPoints += entry.score;
+        });
+
+        response.totalPoints = totalPoints;
       }
 
       return response;
     } catch (error) {
       console.error(`Error fetching ranking for ${name}:`, error);
 
-      // Fallback to calculating ranking from local state if API fails
-      let rank = 0;
-      let total = 0;
+      // Fallback to calculating ranking from state.entries if API fails
+      let filteredEntries = state.entries;
+
+      // For overall ranking with total points
+      // Calculate from all entries by the user
+      const userEntries = state.entries.filter(
+        entry => entry.name.toLowerCase() === name.toLowerCase()
+      );
+
+      // Sum up ALL points
       let totalPoints = 0;
+      userEntries.forEach(entry => {
+        totalPoints += entry.score;
+      });
 
-      try {
-        // Get user points from API as fallback
-        const userPoints = await getUserPoints(name);
-        totalPoints = userPoints.totalPoints;
-
-        if (subjectId) {
-          // For subject-specific ranking, still use entries
-          const entries = await getEntriesBySubject(subjectId);
-          total = entries.length;
-
-          // Sort by percentage and find user's position
-          const sortedEntries = [...entries].sort(
-            (a, b) => Number(b.percentage) - Number(a.percentage)
-          );
-
-          const userEntryIndex = sortedEntries.findIndex(
-            entry => entry.name.toLowerCase() === name.toLowerCase()
-          );
-
-          rank = userEntryIndex === -1 ? 0 : userEntryIndex + 1;
-        } else {
-          // For overall ranking, try to get top users
-          try {
-            const topUsers = await apiFetch<UserPoints[]>(
-              API_ENDPOINTS.LEADERBOARD.GET_TOP_USERS(100)
-            );
-
-            total = topUsers.length;
-
-            const userIndex = topUsers.findIndex(
-              user => user.name.toLowerCase() === name.toLowerCase()
-            );
-
-            rank = userIndex === -1 ? 0 : userIndex + 1;
-          } catch (topUsersError) {
-            console.error("Error fetching top users for ranking fallback:", topUsersError);
-          }
-        }
-      } catch (fallbackError) {
-        console.error("Error in ranking fallback:", fallbackError);
+      if (subjectId) {
+        filteredEntries = filteredEntries.filter(entry => entry.subjectId === subjectId);
       }
 
+      const sortedEntries = [...filteredEntries].sort(
+        (a, b) => Number(b.percentage) - Number(a.percentage)
+      );
+
+      const userEntryIndex = sortedEntries.findIndex(
+        entry => entry.name.toLowerCase() === name.toLowerCase()
+      );
+
       return {
-        rank,
-        total,
+        rank: userEntryIndex === -1 ? 0 : userEntryIndex + 1,
+        total: sortedEntries.length,
         totalPoints
       };
     }
   };
 
-  // Get top users with total points
-  const getUsersWithTotalPoints = async (limit = 10): Promise<UserWithTotalPoints[]> => {
-    try {
-      // Get users directly from the UserPoints collection via the top-users endpoint
-      const topUsers = await apiFetch<any[]>(
-        API_ENDPOINTS.LEADERBOARD.GET_TOP_USERS(limit)
-      );
+  // Get all entries for a specific user
+  const getUserEntries = (name: string): LeaderboardEntry[] => {
+    const normalizedName = name.toLowerCase();
 
-      // Convert the API response to the UserWithTotalPoints format
-      return topUsers.map(user => ({
-        name: user.name,
-        totalPoints: user.totalPoints,
-        totalQuestions: user.totalQuestions || 0,
-        averagePercentage: user.averagePercentage || 0,
-        subjectCount: user.subjectCount || 0,
-        entries: [], // We don't have entries in this context
-        latestTimestamp: user.lastUpdated || Date.now()
-      }));
-    } catch (error) {
-      console.error(`Error fetching top ${limit} users:`, error);
+    const userWithTotal = state.usersWithTotalPoints.find(
+      user => user.name.toLowerCase() === normalizedName
+    );
 
-      // Fallback to local state
-      return state.usersWithTotalPoints.slice(0, limit);
+    if (userWithTotal) {
+      return userWithTotal.entries;
     }
+
+    // Fallback to filtering entries directly
+    return state.entries.filter(
+      entry => entry.name.toLowerCase() === normalizedName
+    ).sort((a, b) => {
+      const timeA = typeof a.timestamp === 'number' ? a.timestamp : new Date(a.timestamp).getTime();
+      const timeB = typeof b.timestamp === 'number' ? b.timestamp : new Date(b.timestamp).getTime();
+      return timeB - timeA; // Most recent first
+    });
   };
 
-  // Context value
-  const value = {
-    ...state,
-    refreshLeaderboard,
-    addLeaderboardEntry,
-    getEntriesBySubject,
-    getTopEntries,
-    getUserHistory,
-    getUserRanking,
-    getUsersWithTotalPoints,
-    getUserPoints
+  // Get all users with their total points
+  const getUsersWithTotalPoints = (): UserWithTotalPoints[] => {
+    return state.usersWithTotalPoints;
   };
 
   return (
-    <LeaderboardContext.Provider value={value}>
+    <LeaderboardContext.Provider
+      value={{
+        state,
+        dispatch,
+        addLeaderboardEntry,
+        getEntriesBySubject,
+        getTopEntries,
+        getUserRanking,
+        getUserEntries,
+        getUsersWithTotalPoints,
+        recalculateTotalPoints,
+        refreshLeaderboard,
+      }}
+    >
       {children}
     </LeaderboardContext.Provider>
   );
 };
 
-// Create context
-const LeaderboardContext = createContext<ReturnType<typeof useLeaderboardProvider> | null>(null);
-
-// Hook to use the context
+// Custom hook to use the context
 export const useLeaderboard = () => {
   const context = useContext(LeaderboardContext);
   if (!context) {
-    throw new Error('useLeaderboard must be used within a LeaderboardProvider');
+    throw new Error("useLeaderboard must be used within a LeaderboardProvider");
   }
   return context;
 };
-
-// Internal hook to create the provider value
-function useLeaderboardProvider() {
-  const [state, dispatch] = useReducer(reducer, initialState);
-
-  // ... All the functions would be here
-  // This is just for TypeScript type inference
-
-  return {
-    entries: state.entries,
-    usersWithTotalPoints: state.usersWithTotalPoints,
-    isLoading: state.isLoading,
-    error: state.error,
-    lastUpdated: state.lastUpdated,
-    refreshLeaderboard: async () => {},
-    addLeaderboardEntry: async () => {},
-    getEntriesBySubject: async () => [] as LeaderboardEntry[],
-    getTopEntries: async () => [] as LeaderboardEntry[],
-    getUserHistory: async () => ({ entries: [], stats: { totalEntries: 0, totalPoints: 0, totalQuestions: 0, averagePercentage: 0, uniqueSubjects: 0 } }),
-    getUserRanking: async () => ({ rank: 0, total: 0, totalPoints: 0 }),
-    getUsersWithTotalPoints: async () => [] as UserWithTotalPoints[],
-    getUserPoints: async () => ({ name: '', totalPoints: 0, totalQuestions: 0 })
-  };
-}

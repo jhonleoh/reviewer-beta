@@ -15,7 +15,6 @@ import { useLeaderboard } from "@/context/LeaderboardContext";
 import StudentNamePrompt from "@/components/StudentNamePrompt";
 import LeaderboardRankingDisplay from "@/components/LeaderboardRankingDisplay";
 import { ArrowLeft } from "lucide-react"; // Assuming you're using lucide-react for icons
-import { PracticeResults } from "../components/PracticeResults"; // Added import for PracticeResults
 
 // Helper function to check if answers match regardless of order
 const checkAnswersIgnoreOrder = (userAnswer: string, correctAnswer: string): boolean => {
@@ -704,16 +703,6 @@ const Practice = () => {
     return true;
   };
 
-  const handleRestartQuiz = () => {
-    setCurrentQuestionIndex(0);
-    setUserAnswers([]);
-    setIsSubmitted(false);
-    setShowResults(false);
-    setQuizCompleted(false);
-    setLeaderboardEntryAdded(false);
-    setIsAddingToLeaderboard(false);
-  };
-
   return (
     <div className="container mx-auto px-3 py-4 md:px-4 md:py-6">
       {/* Student name prompt */}
@@ -780,19 +769,65 @@ const Practice = () => {
         </CardFooter>
       </Card>
 
-      {/* Results using PracticeResults component */}
-      {showResults && (
-        <div>
-          <PracticeResults
-            studentName={studentName || ''}
-            subjectId={subject.id}
-            score={scoreData.score}
-            total={scoreData.total}
-            percentage={scoreData.percentage}
-            onRestartQuiz={handleRestartQuiz}
-          />
-        </div>
-      )}
+      {/* Results Dialog - No changes to the dialog content needed */}
+      <Dialog
+        open={showResults}
+        onOpenChange={setShowResults}
+        // Add this property to prevent closing the dialog when clicking outside
+        // This makes the user explicitly close it with the button
+      >
+        <DialogContent className="max-h-[90vh] w-[90vw] max-w-lg overflow-y-auto p-4 md:p-6">
+          <DialogHeader className="pb-2">
+            <DialogTitle className="text-center text-xl md:text-2xl">Practice Results</DialogTitle>
+          </DialogHeader>
+          <div className="py-2 text-center">
+            <div className="mx-auto mb-3 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 md:h-24 md:w-24">
+              <span className="text-2xl font-bold text-primary md:text-3xl">{scoreData.percentage}%</span>
+            </div>
+            <p className="mb-2 text-lg font-medium md:text-xl">
+              You scored {scoreData.score} out of {scoreData.total}
+            </p>
+            <p className="text-sm text-muted-foreground md:text-base">
+              {scoreData.percentage >= 70
+                ? "Great job! You've mastered this subject."
+                : "Keep practicing to improve your score."}
+            </p>
+
+            {/* Show Leaderboard ranking display as soon as possible */}
+            {studentName && (
+              <div className="mt-2 max-h-[50vh] overflow-y-auto">
+                <LeaderboardRankingDisplay
+                  studentName={studentName}
+                  subjectId={subject.id}
+                  score={scoreData.score}
+                  total={scoreData.total}
+                  percentage={scoreData.percentage}
+                />
+              </div>
+            )}
+
+            {/* Loading indicator only if we haven't recorded the entry yet and loading is in progress */}
+            {studentName && isAddingToLeaderboard && !leaderboardEntryAdded && (
+              <div className="mt-3 flex justify-center">
+                <div className="flex flex-col items-center">
+                  <div className="mb-1 text-sm">Updating leaderboard...</div>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="mt-2 flex sm:justify-center">
+            <Button
+              onClick={() => {
+                setShowResults(false);
+                navigate(`/subject/${subject.id}`);
+              }}
+            >
+              Return to Subject
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
