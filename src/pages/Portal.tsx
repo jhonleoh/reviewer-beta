@@ -89,7 +89,7 @@ const Portal = () => {
                 Leaderboard
               </CardTitle>
               <CardDescription className="text-xs md:text-sm">
-                Top performers by total points
+                Top Performers (All Subjects)
               </CardDescription>
             </CardHeader>
             <CardContent className="p-3 md:p-4">

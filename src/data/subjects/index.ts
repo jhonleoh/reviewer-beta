@@ -55,6 +55,15 @@ export const subjects: Subject[] = [
     passwordHash: "03b754fd03b754fd03b754fd03b754fd",
     hidden: true,
   },
+  {
+    id: "test_subject",
+    title: "Test Subject",
+    description: "A simple test subject with 2 questions",
+    icon: "TestTube",
+    hasPractice: true,
+    hasFlashcards: false,
+    archived: false,
+  },
 ];
 
 // Utility function to get a subject by ID

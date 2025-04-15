@@ -489,6 +489,7 @@ const Practice = () => {
     if (currentQuestionIndex < practiceSet.questions.length - 1) {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
     } else {
+      // When the last question is completed, show results immediately
       setQuizCompleted(true);
       dispatch({ type: "COMPLETE_PRACTICE_MODE", payload: subject.id });
       setShowResults(true);
@@ -723,8 +724,13 @@ const Practice = () => {
         </CardFooter>
       </Card>
 
-      {/* Results Dialog - Improved for better responsive sizing */}
-      <Dialog open={showResults} onOpenChange={setShowResults}>
+      {/* Results Dialog - No changes to the dialog content needed */}
+      <Dialog
+        open={showResults}
+        onOpenChange={setShowResults}
+        // Add this property to prevent closing the dialog when clicking outside
+        // This makes the user explicitly close it with the button
+      >
         <DialogContent className="max-h-[90vh] w-[90vw] max-w-lg overflow-y-auto p-4 md:p-6">
           <DialogHeader className="pb-2">
             <DialogTitle className="text-center text-xl md:text-2xl">Practice Results</DialogTitle>

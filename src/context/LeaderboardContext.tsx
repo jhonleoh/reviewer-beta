@@ -146,15 +146,20 @@ const calculateUsersWithTotalPoints = (entries: LeaderboardEntry[]): UserWithTot
       return timeB - timeA;
     });
 
-    // Get unique subjects (to avoid counting duplicates)
+    // Get unique subjects (to avoid counting duplicates for averages)
     const uniqueSubjects = new Set(sortedEntries.map(entry => entry.subjectId));
 
-    // Calculate total points and total questions
+    // CHANGE 1: First calculate total points from ALL entries
     let totalPoints = 0;
-    let totalQuestions = 0;
+    sortedEntries.forEach(entry => {
+      totalPoints += entry.score;
+    });
 
-    // Take the best score for each subject
+    // For average percentage, still use best score per subject
+    // Take the best score for each subject for averages
     const bestScoreBySubject: Record<string, LeaderboardEntry> = {};
+    let totalQuestionsForAverage = 0;
+    let totalPointsForAverage = 0;
 
     sortedEntries.forEach(entry => {
       if (!bestScoreBySubject[entry.subjectId] ||
@@ -163,10 +168,10 @@ const calculateUsersWithTotalPoints = (entries: LeaderboardEntry[]): UserWithTot
       }
     });
 
-    // Sum up the best scores
+    // Calculate average scores using best scores
     Object.values(bestScoreBySubject).forEach(entry => {
-      totalPoints += entry.score;
-      totalQuestions += entry.totalQuestions;
+      totalPointsForAverage += entry.score;
+      totalQuestionsForAverage += entry.totalQuestions;
     });
 
     // Get the latest timestamp
@@ -175,9 +180,9 @@ const calculateUsersWithTotalPoints = (entries: LeaderboardEntry[]): UserWithTot
 
     return {
       name: sortedEntries[0].name, // Use the original casing from the first entry
-      totalPoints,
-      totalQuestions,
-      averagePercentage: totalQuestions > 0 ? (totalPoints / totalQuestions) * 100 : 0,
+      totalPoints, // This now includes ALL points
+      totalQuestions: totalQuestionsForAverage, // Keep this as best scores for calculation purposes
+      averagePercentage: totalQuestionsForAverage > 0 ? (totalPointsForAverage / totalQuestionsForAverage) * 100 : 0,
       subjectCount: uniqueSubjects.size,
       entries: sortedEntries,
       latestTimestamp

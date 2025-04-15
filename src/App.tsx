@@ -10,6 +10,7 @@ import Archive from "./pages/Archive";
 import Leaderboard from "./pages/Leaderboard";
 import Status from "./pages/Status";
 import NotFound from "./pages/NotFound";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 import { StateProvider } from "./context/StateContext";
 import { ArchiveProvider } from "./context/ArchiveContext";
@@ -33,8 +34,22 @@ function App() {
                 <Routes>
                   <Route path="/" element={<Portal />} />
                   <Route path="/subject/:subjectId" element={<Subject />} />
-                  <Route path="/practice/:subjectId" element={<Practice />} />
-                  <Route path="/flashcards/:subjectId" element={<Flashcards />} />
+                  <Route
+                    path="/practice/:subjectId"
+                    element={
+                      <ProtectedRoute>
+                        <Practice />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/flashcards/:subjectId"
+                    element={
+                      <ProtectedRoute>
+                        <Flashcards />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route path="/archive" element={<Archive />} />
                   <Route path="/leaderboard" element={<Leaderboard />} />
                   <Route path="/status" element={<Status />} />

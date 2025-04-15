@@ -164,6 +164,7 @@ router.get('/top-users/:limit?', async (req, res) => {
           entries: [],
           subjectScores: {},
           totalPoints: 0,
+          totalPointsForAverage: 0,
           totalQuestions: 0,
           latestTimestamp: entry.timestamp
         };
@@ -171,13 +172,16 @@ router.get('/top-users/:limit?', async (req, res) => {
 
       userMap[normalizedName].entries.push(entry);
 
+      // Add points from every entry
+      userMap[normalizedName].totalPoints += entry.score;
+
       // Update latest timestamp
       if (new Date(entry.timestamp) > new Date(userMap[normalizedName].latestTimestamp)) {
         userMap[normalizedName].latestTimestamp = entry.timestamp;
       }
     });
 
-    // Calculate best scores for each subject and total points
+    // Calculate best scores for each subject (for average percentage only)
     Object.values(userMap).forEach(user => {
       user.entries.forEach(entry => {
         if (!user.subjectScores[entry.subjectId] ||
@@ -186,16 +190,22 @@ router.get('/top-users/:limit?', async (req, res) => {
         }
       });
 
-      // Calculate total from best scores
+      // Calculate total from best scores (for average percentage)
+      let totalPointsForAverage = 0;
+      let totalQuestionsForAverage = 0;
+
       Object.values(user.subjectScores).forEach(entry => {
-        user.totalPoints += entry.score;
-        user.totalQuestions += entry.totalQuestions;
+        totalPointsForAverage += entry.score;
+        totalQuestionsForAverage += entry.totalQuestions;
       });
 
-      // Calculate average percentage
-      user.averagePercentage = user.totalQuestions > 0
-        ? (user.totalPoints / user.totalQuestions) * 100
+      // Calculate average percentage using best scores only
+      user.averagePercentage = totalQuestionsForAverage > 0
+        ? (totalPointsForAverage / totalQuestionsForAverage) * 100
         : 0;
+
+      // Store total questions from best scores for consistency
+      user.totalQuestions = totalQuestionsForAverage;
 
       // Count unique subjects
       user.subjectCount = Object.keys(user.subjectScores).length;

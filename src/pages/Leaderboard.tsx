@@ -319,7 +319,7 @@ const Leaderboard = () => {
               <CardHeader className="p-3 md:p-6">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                   <CardTitle className="text-base md:text-xl">
-                    {subjects.find(s => s.id === selectedSubject)?.title || "Subject"} Rankings
+                    Top Performers
                   </CardTitle>
                   <Badge variant="outline" className="self-start text-xs sm:self-auto md:text-sm">
                     {displayEntries.length} {displayEntries.length === 1 ? "Entry" : "Entries"}
@@ -419,7 +419,7 @@ const Leaderboard = () => {
               <CardHeader className="p-3 md:p-6">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                   <CardTitle className="text-base md:text-xl">
-                    Users Ranked by Total Points
+                    Top Performers (All Subjects)
                   </CardTitle>
                   <Badge variant="outline" className="self-start text-xs sm:self-auto md:text-sm">
                     {usersWithTotal.length} {usersWithTotal.length === 1 ? "User" : "Users"}
