@@ -6,6 +6,7 @@ import { useLeaderboard, type LeaderboardEntry } from "@/context/LeaderboardCont
 
 interface LeaderboardRankingDisplayProps {
   studentName: string;
+  studentId?: string; // Added optional studentId parameter
   subjectId: string;
   score: number;
   total: number;
@@ -22,6 +23,7 @@ interface RankingInfo {
 
 const LeaderboardRankingDisplay = ({
   studentName,
+  studentId,
   subjectId,
   score,
   total,
@@ -48,19 +50,26 @@ const LeaderboardRankingDisplay = ({
         (a, b) => Number(b.percentage) - Number(a.percentage)
       );
 
-      // Find student's position
-      const userEntryIndex = sortedEntries.findIndex(
-        entry => entry.name.toLowerCase() === studentName.toLowerCase()
-      );
+      // Find student's position - use studentId if available
+      const userEntryIndex = sortedEntries.findIndex(entry => {
+        if (studentId && entry.userId) {
+          return entry.userId === studentId;
+        }
+        return entry.name.toLowerCase() === studentName.toLowerCase();
+      });
 
       // Calculate total points for this student
       let totalPoints = 0;
       let totalQuestions = 0;
 
       // Find all entries for this student and calculate best score per subject
-      const userEntries = state.entries.filter(
-        entry => entry.name.toLowerCase() === studentName.toLowerCase()
-      );
+      // Use studentId for more accurate identification if available
+      const userEntries = state.entries.filter(entry => {
+        if (studentId && entry.userId) {
+          return entry.userId === studentId;
+        }
+        return entry.name.toLowerCase() === studentName.toLowerCase();
+      });
 
       // For calculating best scores per subject (used for ranking)
       const bestScoreBySubject: Record<string, LeaderboardEntry> = {};
@@ -103,7 +112,7 @@ const LeaderboardRankingDisplay = ({
     if (state.entries.length === 0) {
       setIsLoading(false);
     }
-  }, [studentName, subjectId, state.entries]);
+  }, [studentName, studentId, subjectId, state.entries]);
 
   // Use a more direct approach to avoid infinite loading
   useEffect(() => {
@@ -122,8 +131,8 @@ const LeaderboardRankingDisplay = ({
       if (!isMounted || !studentName) return;
 
       try {
-        // Try to get user ranking first
-        const rankInfo = await getUserRanking(studentName, subjectId);
+        // Try to get user ranking first - pass userId if available
+        const rankInfo = await getUserRanking(studentName, subjectId, studentId);
 
         if (isMounted) {
           setRanking(rankInfo);
@@ -157,7 +166,7 @@ const LeaderboardRankingDisplay = ({
       isMounted = false;
       clearTimeout(timeoutId);
     };
-  }, [studentName, subjectId, getUserRanking, getEntriesBySubject, isLoading]);
+  }, [studentName, studentId, subjectId, getUserRanking, getEntriesBySubject, isLoading]);
 
   const getRankEmoji = () => {
     if (ranking.rank === 1) return "🏆";
@@ -173,6 +182,14 @@ const LeaderboardRankingDisplay = ({
     if (ranking.rank <= 10) return "Great job! You're in the top 10!";
     if (ranking.rank <= ranking.total * 0.25) return "Nice work! Top 25%!";
     return "Keep practicing to improve!";
+  };
+
+  // Check if an entry belongs to the current user - using userId if available
+  const isCurrentUser = (entry: LeaderboardEntry) => {
+    if (studentId && entry.userId) {
+      return entry.userId === studentId;
+    }
+    return entry.name.toLowerCase() === studentName.toLowerCase();
   };
 
   // Always show a meaningful display with more compact spacing
@@ -223,7 +240,7 @@ const LeaderboardRankingDisplay = ({
               <li
                 key={entry._id || entry.id || idx}
                 className={`flex items-center justify-between rounded-md p-1 text-xs md:p-2 md:text-sm
-                  ${entry.name === studentName ? "bg-primary/20 font-bold" : "bg-secondary/10"}`}
+                  ${isCurrentUser(entry) ? "bg-primary/20 font-bold" : "bg-secondary/10"}`}
               >
                 <div className="flex items-center overflow-hidden">
                   <span className="mr-1 md:mr-2">
@@ -231,7 +248,7 @@ const LeaderboardRankingDisplay = ({
                   </span>
                   <span className="truncate">
                     {entry.name}
-                    {entry.name === studentName &&
+                    {isCurrentUser(entry) &&
                       <span className="ml-1 hidden text-[10px] text-muted-foreground md:inline md:text-xs">(You)</span>
                     }
                   </span>

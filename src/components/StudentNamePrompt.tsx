@@ -13,7 +13,7 @@ import { Trophy } from "lucide-react";
 
 interface StudentNamePromptProps {
   open: boolean;
-  onClose: (name: string | null) => void;
+  onClose: (name: string | null, userId?: string) => void;
   subjectId: string;
   subjectTitle: string;
 }
@@ -21,21 +21,39 @@ interface StudentNamePromptProps {
 const StudentNamePrompt = ({ open, onClose, subjectId, subjectTitle }: StudentNamePromptProps) => {
   const [name, setName] = useState("");
   const [savedName, setSavedName] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
 
-  // Load previously used name from localStorage
+  // Load previously used name and userId from localStorage
   useEffect(() => {
     const storedName = localStorage.getItem("studentName");
+    const storedUserId = localStorage.getItem("studentUserId");
+
     if (storedName) {
       setSavedName(storedName);
       setName(storedName);
+    }
+
+    if (storedUserId) {
+      setUserId(storedUserId);
+    } else {
+      // Generate a new userId if none exists
+      const newUserId = crypto.randomUUID();
+      setUserId(newUserId);
+      localStorage.setItem("studentUserId", newUserId);
     }
   }, []);
 
   const handleSubmit = () => {
     if (name.trim()) {
-      // Save name to localStorage for future use
+      // Ensure we have a userId
+      const currentUserId = userId || crypto.randomUUID();
+
+      // Save name and userId to localStorage for future use
       localStorage.setItem("studentName", name.trim());
-      onClose(name.trim());
+      localStorage.setItem("studentUserId", currentUserId);
+
+      // Pass both name and userId to parent component
+      onClose(name.trim(), currentUserId);
     }
   };
 
