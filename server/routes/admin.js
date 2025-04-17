@@ -24,7 +24,7 @@ router.post('/login', async (req, res) => {
       console.log('Admin authentication successful');
 
       // Use a fixed token for simplicity during testing
-      const adminToken = "admin-token-12345";
+      const adminToken = "testtest";
 
       return res.json({
         success: true,
