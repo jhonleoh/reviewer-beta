@@ -8,7 +8,9 @@
   status = 200
 
 [build.environment]
-  VITE_API_URL = "https://reviewer-beta.vercel.app/api"
+  VITE_API_URL = "https://api.cavcount.app/api"
+  NODE_VERSION = "20"
+  BUN_VERSION = "1.2.8"
 
 [images]
   remote_images = ["https://source.unsplash.com/.*", "https://images.unsplash.com/.*", "https://ext.same-assets.com/.*", "https://ugc.same-assets.com/.*", "https://minnit.chat/**"]

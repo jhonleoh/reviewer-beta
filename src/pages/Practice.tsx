@@ -178,7 +178,7 @@ const QuestionRenderer = ({
     case QuestionType.MULTIPLE_CHOICE:
       return (
         <div className="space-y-2 md:space-y-3">
-          <h3 className="text-base font-medium md:text-lg">{question.question}</h3>
+          <h3 className="text-base font-medium md:text-lg break-words whitespace-normal overflow-wrap-anywhere">{question.question}</h3>
           <div className="space-y-2">
             {question.options.map((option, index) => (
               <Button
@@ -194,14 +194,14 @@ const QuestionRenderer = ({
                 }
                 className={`w-full justify-start px-3 py-3 text-left text-xs md:px-4 md:py-4 md:text-sm ${
                   isSubmitted && question.correctAnswer === index && "border-2 border-green-500"
-                }`}
+                } whitespace-normal break-words`}
                 onClick={() => !isSubmitted && setUserAnswer(index)}
                 disabled={isSubmitted}
               >
-                <span className="mr-2 flex h-5 w-5 items-center justify-center rounded-full border text-xs md:h-6 md:w-6 md:text-sm">
+                <span className="mr-2 flex-shrink-0 flex h-5 w-5 items-center justify-center rounded-full border text-xs md:h-6 md:w-6 md:text-sm">
                   {String.fromCharCode(65 + index)}
                 </span>
-                {option}
+                <span className="break-words overflow-wrap-anywhere">{option}</span>
               </Button>
             ))}
           </div>
@@ -210,7 +210,7 @@ const QuestionRenderer = ({
               <p className={`text-xs font-medium md:text-sm ${isCorrect() ? "text-green-700" : "text-red-700"}`}>
                 {isCorrect() ? "Correct!" : "Incorrect"}
               </p>
-              {question.explanation && <p className="mt-1 text-xs md:text-sm">{question.explanation}</p>}
+              {question.explanation && <p className="mt-1 text-xs md:text-sm break-words">{question.explanation}</p>}
             </div>
           )}
         </div>
@@ -219,7 +219,7 @@ const QuestionRenderer = ({
     case QuestionType.TRUE_FALSE:
       return (
         <div className="space-y-2 md:space-y-3">
-          <h3 className="text-base font-medium md:text-lg">{question.question}</h3>
+          <h3 className="text-base font-medium md:text-lg break-words whitespace-normal overflow-wrap-anywhere">{question.question}</h3>
           <div className="flex gap-2">
             <Button
               variant={
@@ -263,7 +263,7 @@ const QuestionRenderer = ({
               <p className={`text-xs font-medium md:text-sm ${isCorrect() ? "text-green-700" : "text-red-700"}`}>
                 {isCorrect() ? "Correct!" : "Incorrect"}
               </p>
-              {question.explanation && <p className="mt-1 text-xs md:text-sm">{question.explanation}</p>}
+              {question.explanation && <p className="mt-1 text-xs md:text-sm break-words">{question.explanation}</p>}
             </div>
           )}
         </div>
@@ -272,7 +272,7 @@ const QuestionRenderer = ({
     case QuestionType.QUESTION_ANSWER:
       return (
         <div className="space-y-2 md:space-y-3">
-          <h3 className="text-base font-medium md:text-lg">{question.question}</h3>
+          <h3 className="text-base font-medium md:text-lg break-words whitespace-normal overflow-wrap-anywhere">{question.question}</h3>
           {question.ignoreOrder && (
             <p className="text-xs text-muted-foreground md:text-sm">
               Note: The order of words in your answer doesn't matter.
@@ -299,10 +299,10 @@ const QuestionRenderer = ({
               <p className={`text-xs font-medium md:text-sm ${isCorrect() ? "text-green-700" : "text-red-700"}`}>
                 {isCorrect() ? "Correct!" : "Incorrect"}
               </p>
-              <p className="mt-1 text-xs md:text-sm">
+              <p className="mt-1 text-xs md:text-sm break-words">
                 Correct answer: <span className="font-medium">{question.correctAnswer}</span>
               </p>
-              {question.explanation && <p className="mt-1 text-xs md:text-sm">{question.explanation}</p>}
+              {question.explanation && <p className="mt-1 text-xs md:text-sm break-words">{question.explanation}</p>}
             </div>
           )}
         </div>
@@ -311,7 +311,7 @@ const QuestionRenderer = ({
     case QuestionType.ENUMERATION:
       return (
         <div className="space-y-2 md:space-y-3">
-          <h3 className="text-base font-medium md:text-lg">{question.question}</h3>
+          <h3 className="text-base font-medium md:text-lg break-words whitespace-normal overflow-wrap-anywhere">{question.question}</h3>
           {question.ignoreOrder && (
             <p className="text-xs text-muted-foreground md:text-sm">
               Note: The order of your answers doesn't matter.
@@ -351,14 +351,14 @@ const QuestionRenderer = ({
                   <ul className="space-y-1 md:space-y-2">
                     {enumItems.map((item, index) => (
                       <li key={`enum-${index}`} className="flex items-center justify-between text-xs md:text-sm">
-                        <span className="flex items-center">
-                          <span className="mr-1 text-xs font-medium md:mr-2 md:text-sm">{index + 1}.</span>
-                          {item}
+                        <span className="flex items-center break-words overflow-wrap-anywhere max-w-[calc(100%-80px)]">
+                          <span className="mr-1 text-xs font-medium md:mr-2 md:text-sm shrink-0">{index + 1}.</span>
+                          <span className="break-words">{item}</span>
                         </span>
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-6 px-2 py-0 text-xs"
+                          className="h-6 px-2 py-0 text-xs shrink-0"
                           onClick={() => removeEnumItem(index)}
                         >
                           Remove
@@ -375,7 +375,7 @@ const QuestionRenderer = ({
                 <h4 className="mb-1 text-xs font-medium md:mb-2 md:text-sm">Your Answers:</h4>
                 <ol className="ml-4 list-decimal space-y-1 text-xs md:ml-5 md:text-sm">
                   {enumItems.map((item, index) => (
-                    <li key={`enum-result-${index}`}>{item}</li>
+                    <li key={`enum-result-${index}`} className="break-words">{item}</li>
                   ))}
                 </ol>
               </div>
@@ -388,11 +388,11 @@ const QuestionRenderer = ({
                   <p className="font-medium">Correct answers:</p>
                   <ol className="ml-4 list-decimal space-y-1 md:ml-5">
                     {question.correctAnswers.map((answer, index) => (
-                      <li key={`correct-${index}`}>{answer}</li>
+                      <li key={`correct-${index}`} className="break-words">{answer}</li>
                     ))}
                   </ol>
                 </div>
-                {question.explanation && <p className="mt-2 text-xs md:text-sm">{question.explanation}</p>}
+                {question.explanation && <p className="mt-2 text-xs md:text-sm break-words">{question.explanation}</p>}
               </div>
             </div>
           )}
@@ -747,7 +747,7 @@ const Practice = () => {
 
       <Progress value={progress} className="mb-4 h-1.5 md:mb-6 md:h-2" />
 
-      <Card className="mb-4 md:mb-6">
+      <Card className="mb-4 md:mb-6 overflow-hidden">
         <CardContent className="p-3 md:p-6">
           {currentQuestion && (
             <QuestionRenderer
@@ -783,7 +783,7 @@ const Practice = () => {
         </CardFooter>
       </Card>
 
-      {/* Results Dialog - No changes to the dialog content needed */}
+      {/* Results Dialog */}
       <Dialog
         open={showResults}
         onOpenChange={(open) => {

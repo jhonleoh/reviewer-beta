@@ -146,7 +146,7 @@ const Leaderboard = () => {
   const calculateUserStats = (entries: LeaderboardEntry[]) => {
     if (!entries.length) return { totalPoints: 0, totalQuestions: 0, averagePercentage: 0, uniqueSubjects: 0 };
 
-    // Group by subject and keep best score
+    // Group by subject for best score calculation (for average percentage)
     const bestScoreBySubject: Record<string, LeaderboardEntry> = {};
     entries.forEach(entry => {
       if (!bestScoreBySubject[entry.subjectId] ||
@@ -155,15 +155,22 @@ const Leaderboard = () => {
       }
     });
 
+    // Calculate total accumulated points from ALL entries
     let totalPoints = 0;
     let totalQuestions = 0;
 
-    Object.values(bestScoreBySubject).forEach(entry => {
+    // Sum up points from ALL entries for total accumulated points
+    entries.forEach(entry => {
       totalPoints += entry.score;
+    });
+
+    // Use best score per subject for average percentage calculation
+    Object.values(bestScoreBySubject).forEach(entry => {
       totalQuestions += entry.totalQuestions;
     });
 
-    const averagePercentage = totalQuestions > 0 ? (totalPoints / totalQuestions) * 100 : 0;
+    const averagePercentage = totalQuestions > 0 ?
+      (Object.values(bestScoreBySubject).reduce((sum, entry) => sum + entry.score, 0) / totalQuestions) * 100 : 0;
 
     return {
       totalPoints,

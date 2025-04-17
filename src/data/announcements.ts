@@ -38,6 +38,7 @@ export const announcements: Announcement[] = [
     active: true, // Updated to active
     color: "green",
     displayDuration: 40, // Display for 25 seconds
+    repeatInterval: 500,
     tag: "Message"
   },
   {

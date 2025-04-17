@@ -59,7 +59,7 @@ const Portal = () => {
 
   return (
     <div className="container mx-auto px-3 py-4 md:px-4 md:py-6">
-      {/* Archive toggle */}
+      {/* Archive toggle - admin button removed for security */}
       <div className="mb-4">
         <ArchiveToggle />
       </div>
@@ -89,7 +89,7 @@ const Portal = () => {
                 Leaderboard
               </CardTitle>
               <CardDescription className="text-xs md:text-sm">
-                Top Performers (All Subjects)
+                Top Performers (All Subjects - Accumulated Points)
               </CardDescription>
             </CardHeader>
             <CardContent className="p-3 md:p-4">

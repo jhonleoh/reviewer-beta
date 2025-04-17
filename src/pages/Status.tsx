@@ -164,7 +164,7 @@ const StatusPage = () => {
 
       <div className="text-sm text-muted-foreground">
         <p>
-          The Reviewer app uses MongoDB to store leaderboard data. When the API is offline,
+          The IT1F Reviewer app uses MongoDB to store leaderboard data. When the API is offline,
           the app will fall back to using your browser's local storage to save scores.
         </p>
         <p className="mt-2">

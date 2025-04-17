@@ -3,6 +3,7 @@ import { itec50Practice } from "./itec50";
 import { dalumat_it1cPractice } from "./dalumat_it1c";
 import { fitt2Practice } from "./fitt2";
 import { testSubjectPractice } from "./test_subject";
+import { artsAppreciationPractice } from "./gned01";
 
 // Collection of all practice sets
 export const practiceSets: PracticeSet[] = [
@@ -10,6 +11,7 @@ export const practiceSets: PracticeSet[] = [
   dalumat_it1cPractice,
   fitt2Practice,
   testSubjectPractice,
+  artsAppreciationPractice,
 ];
 
 // Utility function to get a practice set by subject ID
@@ -22,4 +24,4 @@ export const getPracticeSetBySubjectId = (
 // Export everything from types
 export * from "./types";
 // Export individual practice sets
-export { itec50Practice, dalumat_it1cPractice, fitt2Practice, testSubjectPractice };
+export { itec50Practice, dalumat_it1cPractice, fitt2Practice, testSubjectPractice, artsAppreciationPractice };

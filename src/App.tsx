@@ -10,13 +10,17 @@ import Archive from "./pages/Archive";
 import Leaderboard from "./pages/Leaderboard";
 import Status from "./pages/Status";
 import NotFound from "./pages/NotFound";
+import Admin from "./pages/Admin";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminRoute from "./components/AdminRoute";
 
 import { StateProvider } from "./context/StateContext";
 import { ArchiveProvider } from "./context/ArchiveContext";
 import { PrivacyProvider } from "./context/PrivacyContext";
 import { LeaderboardProvider } from "./context/LeaderboardContext";
 import { applySourceProtection } from "./utils/dataProtection";
+
+import './flashcards.css';
 
 function App() {
   // Apply source protection on mount
@@ -53,6 +57,14 @@ function App() {
                   <Route path="/archive" element={<Archive />} />
                   <Route path="/leaderboard" element={<Leaderboard />} />
                   <Route path="/status" element={<Status />} />
+                  <Route
+                    path="/admin"
+                    element={
+                      <AdminRoute>
+                        <Admin />
+                      </AdminRoute>
+                    }
+                  />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Layout>

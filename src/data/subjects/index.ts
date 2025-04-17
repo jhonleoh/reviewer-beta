@@ -17,7 +17,7 @@ export const subjects: Subject[] = [
   {
     id: "itec50",
     title: "ITEC50",
-    description: "Review/Study ITEC50",
+    description: "Review/Study ITEC50 Midterm",
     icon: "Computer",
     hasPractice: true,
     hasFlashcards: true,
@@ -26,7 +26,7 @@ export const subjects: Subject[] = [
   {
     id: "fitt2",
     title: "FITT2",
-    description: "Review/Study FITT2",
+    description: "Review/Study FITT2 Midterm",
     icon: "ScanHeart",
     hasPractice: true,
     hasFlashcards: true,
@@ -56,12 +56,12 @@ export const subjects: Subject[] = [
     hidden: true,
   },
   {
-    id: "test_subject",
-    title: "Test Subject",
-    description: "A simple test subject with 2 questions",
+    id: "gned01",
+    title: "Arts Appreciation",
+    description: "Review/Study GNED01 Midterm ",
     icon: "TestTube",
     hasPractice: true,
-    hasFlashcards: false,
+    hasFlashcards: true,
     archived: false,
   },
 ];

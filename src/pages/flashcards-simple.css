@@ -1,0 +1,75 @@
+/* Simple Flashcard Animation with 3D transforms */
+
+.flashcard-simple-container {
+  width: 100%;
+  position: relative;
+  min-height: 250px;
+  perspective: 1000px; /* Add perspective for 3D effect */
+}
+
+.flashcard-simple {
+  position: relative;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s;
+  transform-style: preserve-3d;
+}
+
+.flashcard-simple.is-flipped {
+  transform: rotateY(180deg);
+}
+
+/* Individual card faces */
+.card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+/* Front card is initially visible */
+.card-front {
+  z-index: 1;
+  transform: rotateY(0deg);
+}
+
+/* Back card is initially hidden (rotated) */
+.card-back {
+  transform: rotateY(180deg);
+}
+
+/* Ensure container is responsive */
+@media (min-width: 768px) {
+  .flashcard-simple-container {
+    min-height: 300px;
+  }
+}
+
+/* Make sure text wraps properly */
+.card-face .text-base,
+.card-face .text-lg,
+.card-face .text-xl {
+  max-width: 100%;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* Pulse animation for tap hint */
+@keyframes soft-pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+.animate-pulse {
+  animation: soft-pulse 2s infinite ease-in-out;
+}
+
+/* Ensure navigation buttons are always accessible */
+.navigation-buttons {
+  position: relative;
+  z-index: 10;
+  margin-top: 20px;
+}
