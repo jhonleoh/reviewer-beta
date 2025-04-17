@@ -75,35 +75,30 @@ appStatusSchema.statics.updateStatus = async function(isOpen, closeMessage) {
   try {
     console.log(`Updating app status: isOpen=${isOpen}, message="${closeMessage}"`);
 
-    // First, try to find the existing status
-    let status = await this.findOne({ statusId: 'app-status' });
-
-    if (status) {
-      // If it exists, update it
-      status.isOpen = isOpen;
-      status.closeMessage = closeMessage || status.closeMessage;
-      status.updatedAt = new Date();
-
-      await status.save();
-      console.log('App status updated via save()');
-    } else {
-      // If it doesn't exist, create a new one
-      status = await this.create({
-        statusId: 'app-status',
-        isOpen,
+    // Use findOneAndUpdate with upsert to create if it doesn't exist
+    const updatedStatus = await this.findOneAndUpdate(
+      { statusId: 'app-status' },
+      {
+        isOpen: isOpen,
         closeMessage: closeMessage || DEFAULT_APP_STATUS.closeMessage,
         updatedAt: new Date()
-      });
-      console.log('App status created via create() as it did not exist');
-    }
+      },
+      {
+        upsert: true, // Create if doesn't exist
+        new: true,    // Return updated document
+        runValidators: true // Run schema validations
+      }
+    );
 
-    return status;
+    console.log('App status updated successfully via findOneAndUpdate');
+    return updatedStatus;
   } catch (error) {
     console.error('Error updating app status:', error);
-    // If there's an error (like MongoDB connection issues), return default values with the requested changes
+
+    // Return a valid object even if the database update fails
     return {
-      ...DEFAULT_APP_STATUS,
-      isOpen,
+      statusId: 'app-status',
+      isOpen: isOpen,
       closeMessage: closeMessage || DEFAULT_APP_STATUS.closeMessage,
       updatedAt: new Date()
     };

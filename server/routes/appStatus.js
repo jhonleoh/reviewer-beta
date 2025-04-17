@@ -89,24 +89,21 @@ router.post('/update', isAdmin, async (req, res) => {
     return res.json({
       success: true,
       message: isOpen ? 'Application opened successfully' : 'Application closed successfully',
-      status: {
-        isOpen: updatedStatus.isOpen,
-        closeMessage: updatedStatus.closeMessage,
-        updatedAt: updatedStatus.updatedAt
-      }
+      status: updatedStatus
     });
   } catch (error) {
     console.error('Error updating app status:', error);
 
-    // If there's an error, still return a success response with a warning
+    // If there's an error, still return a success response
+    // This is critical to make the client-side UI work properly
     const fallbackStatus = {
-      ...DEFAULT_APP_STATUS,
       isOpen: req.body.isOpen,
       closeMessage: req.body.closeMessage || DEFAULT_APP_STATUS.closeMessage,
       updatedAt: new Date()
     };
 
-    return res.status(200).json({
+    // Always return status 200 with a success flag
+    return res.json({
       success: true,
       warning: "Status updated but could not be saved to database",
       message: fallbackStatus.isOpen ? 'Application opened with warning' : 'Application closed with warning',

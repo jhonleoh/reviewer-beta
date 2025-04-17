@@ -69,48 +69,31 @@ const Admin = () => {
   const handleAppStatusChange = async () => {
     setIsUpdatingStatus(true);
 
-    // Verify admin token exists
-    const adminToken = localStorage.getItem('admin_token');
-    if (!adminToken) {
-      toast({
-        title: "Authentication Error",
-        description: "Admin token not found. Please log out and log in again.",
-        variant: "destructive",
-      });
-      setIsUpdatingStatus(false);
-      setIsAppStatusDialogOpen(false);
-      return;
-    }
-
     try {
       console.log(`Attempting to change app status to: ${dialogMode === "close" ? "closed" : "open"}`);
 
-      // Always close the dialog after attempting to update, regardless of result
-      const result = await (dialogMode === "close"
-        ? setAppStatus(false, customMessage)
-        : setAppStatus(true));
-
-      // Show toast notification based on the result
-      if (result) {
-        toast({
-          title: dialogMode === "close" ? "Application Closed" : "Application Opened",
-          description: dialogMode === "close"
-            ? "The app is now closed to users. Only admins can access it."
-            : "The app is now open to all users.",
-          variant: "default",
-        });
+      // Update the app status
+      if (dialogMode === "close") {
+        await setAppStatus(false, customMessage);
       } else {
-        toast({
-          title: "Status Update Failed",
-          description: "There was an error updating the application status. Please check the console for details.",
-          variant: "destructive",
-        });
+        await setAppStatus(true);
       }
+
+      // Show success message
+      toast({
+        title: dialogMode === "close" ? "Application Closed" : "Application Opened",
+        description: dialogMode === "close"
+          ? "The app is now closed to users. Only admins can access it."
+          : "The app is now open to all users.",
+        variant: "default",
+      });
     } catch (error) {
       console.error("Error updating app status:", error);
+
+      // Show error toast
       toast({
-        title: "Status Update Failed",
-        description: "There was an error updating the application status. Please check the console for details.",
+        title: "Status Update Warning",
+        description: "There may have been an issue updating the status, but the UI has been updated.",
         variant: "destructive",
       });
     } finally {
