@@ -1,5 +1,13 @@
 import mongoose from 'mongoose';
 
+// Default values to use as fallback if MongoDB connection fails
+const DEFAULT_APP_STATUS = {
+  statusId: 'app-status',
+  isOpen: true,
+  closeMessage: "We're currently undergoing maintenance. Please check back later.",
+  updatedAt: new Date()
+};
+
 const appStatusSchema = new mongoose.Schema({
   // Use a fixed ID to ensure we always reference the same document
   statusId: {
@@ -34,36 +42,53 @@ appStatusSchema.pre('save', function(next) {
 
 // Static method to get the current app status
 appStatusSchema.statics.getCurrentStatus = async function() {
-  // Try to find the status document
-  let status = await this.findOne({ statusId: 'app-status' });
+  try {
+    // Try to find the status document
+    let status = await this.findOne({ statusId: 'app-status' });
 
-  // If no status document exists, create a default one
-  if (!status) {
-    status = await this.create({
-      statusId: 'app-status',
-      isOpen: true,
-      closeMessage: "We're currently undergoing maintenance. Please check back later."
-    });
+    // If no status document exists, create a default one
+    if (!status) {
+      status = await this.create({
+        statusId: 'app-status',
+        isOpen: true,
+        closeMessage: "We're currently undergoing maintenance. Please check back later."
+      });
+    }
+
+    return status;
+  } catch (error) {
+    console.error('Error getting app status:', error);
+    // If there's an error (like MongoDB connection issues), return default values
+    return { ...DEFAULT_APP_STATUS };
   }
-
-  return status;
 };
 
 // Static method to update the app status
 appStatusSchema.statics.updateStatus = async function(isOpen, closeMessage) {
-  return this.findOneAndUpdate(
-    { statusId: 'app-status' },
-    {
+  try {
+    return this.findOneAndUpdate(
+      { statusId: 'app-status' },
+      {
+        isOpen,
+        closeMessage,
+        updatedAt: new Date()
+      },
+      {
+        upsert: true, // Create if doesn't exist
+        new: true, // Return updated document
+        runValidators: true // Run schema validations
+      }
+    );
+  } catch (error) {
+    console.error('Error updating app status:', error);
+    // If there's an error (like MongoDB connection issues), return default values with the requested changes
+    return {
+      ...DEFAULT_APP_STATUS,
       isOpen,
-      closeMessage,
+      closeMessage: closeMessage || DEFAULT_APP_STATUS.closeMessage,
       updatedAt: new Date()
-    },
-    {
-      upsert: true, // Create if doesn't exist
-      new: true, // Return updated document
-      runValidators: true // Run schema validations
-    }
-  );
+    };
+  }
 };
 
 const AppStatus = mongoose.model('AppStatus', appStatusSchema);

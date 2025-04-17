@@ -1,7 +1,7 @@
 // API configuration for the Reviewer app
 
 // Base API URL - use environment variable in production, fallback to localhost for development
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
 // For debugging
 console.log('API_BASE_URL:', API_BASE_URL);

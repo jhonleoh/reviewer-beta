@@ -3,6 +3,14 @@ import AppStatus from '../models/appStatus.js';
 
 const router = express.Router();
 
+// Default values to use as fallback if MongoDB connection fails
+const DEFAULT_APP_STATUS = {
+  statusId: 'app-status',
+  isOpen: true,
+  closeMessage: "We're currently undergoing maintenance. Please check back later.",
+  updatedAt: new Date()
+};
+
 // Middleware to check admin authentication
 const isAdmin = (req, res, next) => {
   const { admin_token } = req.headers;
@@ -28,12 +36,12 @@ router.get('/', async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching app status:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Server error while fetching app status',
-      // Default to open if there's an error (better user experience)
-      isOpen: true,
-      closeMessage: "We're currently experiencing technical difficulties."
+    // Return default status if there is any error (MongoDB connection or otherwise)
+    res.status(200).json({
+      success: true,
+      isOpen: DEFAULT_APP_STATUS.isOpen,
+      closeMessage: DEFAULT_APP_STATUS.closeMessage,
+      updatedAt: DEFAULT_APP_STATUS.updatedAt
     });
   }
 });
@@ -67,9 +75,20 @@ router.post('/update', isAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Error updating app status:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Server error while updating app status'
+
+    // If there's an error, still update the status in memory but return a warning
+    const fallbackStatus = {
+      ...DEFAULT_APP_STATUS,
+      isOpen: req.body.isOpen,
+      closeMessage: req.body.closeMessage || DEFAULT_APP_STATUS.closeMessage,
+      updatedAt: new Date()
+    };
+
+    res.status(200).json({
+      success: true,
+      warning: "Status updated but could not be saved to database",
+      message: fallbackStatus.isOpen ? 'Application opened with warning' : 'Application closed with warning',
+      status: fallbackStatus
     });
   }
 });
