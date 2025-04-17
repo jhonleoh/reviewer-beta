@@ -7,6 +7,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 export const API_ENDPOINTS = {
   // Leaderboard endpoints
   LEADERBOARD: {
+    BASE: `${API_BASE_URL}/leaderboard`, // Base endpoint for leaderboard operations
     GET_ALL: `${API_BASE_URL}/leaderboard`,
     GET_BY_SUBJECT: (subjectId: string) => `${API_BASE_URL}/leaderboard/subject/${subjectId}`,
     GET_TOP: (limit = 10) => `${API_BASE_URL}/leaderboard/top/${limit}`,
@@ -19,6 +20,8 @@ export const API_ENDPOINTS = {
     GET_TOP_USERS: (limit = 10) =>
       `${API_BASE_URL}/leaderboard/top-users/${limit}`,
     ADD_ENTRY: `${API_BASE_URL}/leaderboard`,
+    UPDATE_ENTRY: (id: string) => `${API_BASE_URL}/leaderboard/${id}`,
+    DELETE_ENTRY: (id: string) => `${API_BASE_URL}/leaderboard/${id}`,
   },
 
   // Health check endpoint

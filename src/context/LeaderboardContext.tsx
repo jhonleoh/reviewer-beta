@@ -62,7 +62,7 @@ const initialState: LeaderboardState = {
 // Create context
 const LeaderboardContext = createContext<{
   state: LeaderboardState;
-  dispatch: React.Dispatch<Action>;
+  dispatch: React.Dispatch<Action>; // Explicitly export dispatch
   addLeaderboardEntry: (entry: Omit<LeaderboardEntry, "_id" | "id" | "timestamp">) => Promise<void>;
   getEntriesBySubject: (subjectId: string) => Promise<LeaderboardEntry[]>;
   getTopEntries: (limit?: number) => Promise<LeaderboardEntry[]>;

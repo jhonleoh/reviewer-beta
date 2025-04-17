@@ -52,7 +52,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const LeaderboardManagement = () => {
-  const { state, refreshLeaderboard } = useLeaderboard();
+  const { state, dispatch, refreshLeaderboard } = useLeaderboard();
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -69,12 +69,12 @@ const LeaderboardManagement = () => {
     percentage: 0
   });
 
-  // Load entries only on mount or manual refresh, not on state.lastUpdated
+  // Load entries only on mount or manual refresh
   useEffect(() => {
     // Initial load of entries
     loadEntries();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Empty dependency array to load only once on mount
+  }, []);
 
   // Filter entries based on search query and selected subject
   useEffect(() => {
@@ -120,7 +120,7 @@ const LeaderboardManagement = () => {
     }
   };
 
-  // Delete an entry via API
+  // Delete an entry
   const deleteEntry = async () => {
     if (!entryToDelete?._id) return;
 
@@ -128,31 +128,40 @@ const LeaderboardManagement = () => {
     setError(null);
 
     try {
-      // Simulate API call for deleting entry
-      // In a real app, you'd call a DELETE endpoint
+      // Call the API to delete the entry
+      await apiFetch(
+        API_ENDPOINTS.LEADERBOARD.DELETE_ENTRY(entryToDelete._id),
+        { method: 'DELETE' }
+      );
 
-      // Client-side simulation of deletion
+      // Update local state for immediate feedback
       setEntries(entries.filter(entry => entry._id !== entryToDelete._id));
 
-      setSuccess("Entry deleted successfully");
+      // Update the main state in LeaderboardContext
+      const updatedEntries = state.entries.filter(
+        entry => entry._id !== entryToDelete._id
+      );
+      dispatch({ type: "SET_ENTRIES", payload: updatedEntries });
 
-      // Close dialog and refresh data
+      setSuccess("Entry deleted successfully");
       setEntryToDelete(null);
 
-      // Don't auto-refresh leaderboard to prevent UI flashing
-      // refreshLeaderboard();
+      // Refresh leaderboard data to ensure consistency
+      setTimeout(() => {
+        refreshLeaderboard().catch(console.error);
+      }, 1000);
 
       // Clear success message after 3 seconds
       setTimeout(() => setSuccess(null), 3000);
     } catch (error) {
       console.error("Error deleting entry:", error);
-      setError("Failed to delete entry. The API endpoint might not be implemented yet.");
+      setError("Failed to delete entry. There might be an issue with the server connection.");
     } finally {
       setLoading(false);
     }
   };
 
-  // Update entry via API - only called when button is clicked
+  // Update entry
   const updateEntry = async () => {
     if (!entryToEdit?._id) return;
 
@@ -160,27 +169,39 @@ const LeaderboardManagement = () => {
     setError(null);
 
     try {
-      // Simulate API call for updating entry
-      // In a real app, you'd call a PUT endpoint
+      // Call the API to update the entry
+      const updatedEntry = await apiFetch<LeaderboardEntry>(
+        API_ENDPOINTS.LEADERBOARD.UPDATE_ENTRY(entryToEdit._id),
+        {
+          method: 'PUT',
+          body: JSON.stringify(editForm)
+        }
+      );
 
-      // Client-side simulation of update
+      // Update local state for immediate feedback
       setEntries(entries.map(entry =>
-        entry._id === entryToEdit._id ? { ...entry, ...editForm } : entry
+        entry._id === entryToEdit._id ? updatedEntry : entry
       ));
 
-      setSuccess("Entry updated successfully");
+      // Update the main state in LeaderboardContext
+      const updatedEntries = state.entries.map(entry =>
+        entry._id === entryToEdit._id ? updatedEntry : entry
+      );
+      dispatch({ type: "SET_ENTRIES", payload: updatedEntries });
 
-      // Close dialog and don't auto-refresh data
+      setSuccess("Entry updated successfully");
       setEntryToEdit(null);
 
-      // Don't auto-refresh leaderboard to prevent UI flashing
-      // refreshLeaderboard();
+      // Refresh leaderboard data to ensure consistency
+      setTimeout(() => {
+        refreshLeaderboard().catch(console.error);
+      }, 1000);
 
       // Clear success message after 3 seconds
       setTimeout(() => setSuccess(null), 3000);
     } catch (error) {
       console.error("Error updating entry:", error);
-      setError("Failed to update entry. The API endpoint might not be implemented yet.");
+      setError("Failed to update entry. There might be an issue with the server connection.");
     } finally {
       setLoading(false);
     }
@@ -210,7 +231,7 @@ const LeaderboardManagement = () => {
     setEditForm({
       ...editForm,
       score,
-      percentage: isNaN(percentage) ? 0 : percentage
+      percentage: Number.isNaN(percentage) ? 0 : percentage
     });
   };
 
@@ -220,7 +241,7 @@ const LeaderboardManagement = () => {
     setEditForm({
       ...editForm,
       totalQuestions,
-      percentage: isNaN(percentage) ? 0 : percentage
+      percentage: Number.isNaN(percentage) ? 0 : percentage
     });
   };
 
@@ -414,7 +435,7 @@ const LeaderboardManagement = () => {
                   <Input
                     type="number"
                     value={editForm.score}
-                    onChange={(e) => handleScoreChange(parseInt(e.target.value))}
+                    onChange={(e) => handleScoreChange(Number.parseInt(e.target.value))}
                   />
                 </div>
 
@@ -423,7 +444,7 @@ const LeaderboardManagement = () => {
                   <Input
                     type="number"
                     value={editForm.totalQuestions}
-                    onChange={(e) => handleTotalQuestionsChange(parseInt(e.target.value))}
+                    onChange={(e) => handleTotalQuestionsChange(Number.parseInt(e.target.value))}
                   />
                 </div>
               </div>

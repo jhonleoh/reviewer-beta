@@ -369,4 +369,59 @@ router.post('/', async (req, res) => {
   }
 });
 
+// NEW ENDPOINT: Update an existing leaderboard entry
+router.put('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, subjectId, score, totalQuestions, percentage } = req.body;
+
+    console.log(`Received update request for entry ${id}: ${name}, ${subjectId}, score: ${score}/${totalQuestions}, ${percentage}%`);
+
+    // Find the entry to update
+    const entry = await LeaderboardEntry.findById(id);
+    if (!entry) {
+      return res.status(404).json({ message: 'Entry not found' });
+    }
+
+    // Update fields
+    entry.name = name;
+    entry.subjectId = subjectId;
+    entry.score = score;
+    entry.totalQuestions = totalQuestions;
+    entry.percentage = percentage;
+
+    // Save the updated entry
+    const updatedEntry = await entry.save();
+    console.log(`Updated leaderboard entry: ${updatedEntry._id}`);
+
+    res.json(updatedEntry);
+  } catch (error) {
+    console.error('Error updating leaderboard entry:', error);
+    res.status(400).json({ message: error.message });
+  }
+});
+
+// NEW ENDPOINT: Delete a leaderboard entry
+router.delete('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    console.log(`Received delete request for entry ${id}`);
+
+    // Find the entry to delete
+    const entry = await LeaderboardEntry.findById(id);
+    if (!entry) {
+      return res.status(404).json({ message: 'Entry not found' });
+    }
+
+    // Delete the entry
+    await LeaderboardEntry.findByIdAndDelete(id);
+    console.log(`Deleted leaderboard entry: ${id}`);
+
+    res.json({ message: 'Entry deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting leaderboard entry:', error);
+    res.status(500).json({ message: error.message });
+  }
+});
+
 export default router;
