@@ -17,6 +17,6 @@
     }
   ],
   "env": {
-    "MONGODB_URI": "mongodb+srv://cavcount-reviewer:4mQ9t11mZ5CvopUG@cluster0.xgpxjh2.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0"
+    "MONGODB_URI": "mongodb+srv://cavcount-reviewer:uW926KGMjvZUigtA@reviwer-leaderboard.y4l6zqg.mongodb.net/?retryWrites=true&w=majority&appName=reviwer-leaderboard"
   }
 }

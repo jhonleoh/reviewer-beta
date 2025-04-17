@@ -48,7 +48,7 @@ import {
   EyeIcon,
   EyeOffIcon
 } from "lucide-react";
-import { subjects, Subject } from "@/data/subjects";
+import { subjects, type Subject } from "@/data/subjects";
 import { API_ENDPOINTS, apiFetch } from "@/config/apiConfig";
 
 interface SubjectPassword {

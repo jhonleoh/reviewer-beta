@@ -2,9 +2,10 @@ import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import path from 'path';
 import leaderboardRoutes from './routes/leaderboard.js';
 import subjectsRoutes from './routes/subjects.js';
-import adminRoutes from './routes/admin.js'; // Added admin route
+import adminRoutes from './routes/admin.js';
 
 // Load environment variables
 dotenv.config();
@@ -21,10 +22,18 @@ console.log(`Attempting MongoDB connection to: ${maskedConnectionString}`);
 app.use(cors());
 app.use(express.json());
 
+// Serve static files from the public directory
+app.use(express.static(path.join(process.cwd(), 'public')));
+
 // Routes
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/subjects', subjectsRoutes);
-app.use('/api/admin', adminRoutes); // Included admin route
+app.use('/api/admin', adminRoutes);
+
+// Test endpoint for admin password verification
+app.get('/test-admin-login', (req, res) => {
+  res.sendFile(path.join(process.cwd(), 'public', 'test-login.html'));
+});
 
 // Enhanced health endpoint with more reliable MongoDB connection checking
 app.get('/api/health', async (req, res) => {
@@ -62,6 +71,7 @@ app.get('/api/health', async (req, res) => {
 // Start server regardless of MongoDB connection
 const server = app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
+  console.log(`Test admin login page: http://localhost:${PORT}/test-admin-login`);
 });
 
 // Connect to MongoDB

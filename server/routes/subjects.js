@@ -21,7 +21,13 @@ router.post('/verify-password', async (req, res) => {
   try {
     const { subjectId, password } = req.body;
 
+    // Debug logging
+    console.log('Verifying subject password:');
+    console.log('Subject ID:', subjectId);
+    console.log('Password provided:', password);
+
     if (!subjectId || !password) {
+      console.log('Missing required fields');
       return res.status(400).json({
         success: false,
         message: 'Subject ID and password required'
@@ -31,8 +37,12 @@ router.post('/verify-password', async (req, res) => {
     // Find the subject password in the database
     const subjectPassword = await SubjectPassword.findOne({ subjectId });
 
+    // Debug logging
+    console.log('Subject password found in DB:', !!subjectPassword);
+
     // If the subject doesn't exist in the database, check if it exists in the source code
     if (!subjectPassword) {
+      console.log('Subject not found in DB');
       return res.status(404).json({
         success: false,
         message: 'Subject not found'
@@ -40,7 +50,12 @@ router.post('/verify-password', async (req, res) => {
     }
 
     // Verify the password
+    const calculatedHash = SubjectPassword.hashPassword(password);
+    console.log('Calculated hash:', calculatedHash);
+    console.log('Stored hash:', subjectPassword.passwordHash);
+
     const isValid = SubjectPassword.verifyPassword(password, subjectPassword.passwordHash);
+    console.log('Password valid:', isValid);
 
     return res.json({
       success: isValid,
@@ -95,6 +110,9 @@ router.post('/', isAdmin, async (req, res) => {
 
     // Hash the password
     const passwordHash = SubjectPassword.hashPassword(password);
+    console.log('Creating/updating subject password:');
+    console.log('Subject ID:', subjectId);
+    console.log('Generated hash:', passwordHash);
 
     // Find and update, or create new if not exists
     const subjectPassword = await SubjectPassword.findOneAndUpdate(

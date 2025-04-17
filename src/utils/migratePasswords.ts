@@ -1,4 +1,4 @@
-import { subjects, Subject } from "@/data/subjects";
+import { subjects, type Subject } from "@/data/subjects";
 import { API_ENDPOINTS, apiFetch } from "@/config/apiConfig";
 
 interface SimpleSubject {
