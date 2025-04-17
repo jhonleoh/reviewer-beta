@@ -15,19 +15,37 @@ const DEFAULT_APP_STATUS = {
 const isAdmin = (req, res, next) => {
   const { admin_token } = req.headers;
 
+  console.log('Admin authentication check');
+
+  // Check if the admin_token header is present
+  if (!admin_token) {
+    console.error('Admin token missing in request headers');
+    return res.status(401).json({ success: false, message: 'Unauthorized - Admin token missing' });
+  }
+
+  // Get the expected token from env
+  const expectedToken = process.env.ADMIN_TOKEN;
+
+  // Log token comparison (masked)
+  console.log(`Received token length: ${admin_token.length}, Expected token length: ${expectedToken ? expectedToken.length : 'undefined'}`);
+
   // Use the admin token from environment variable for authentication
-  if (admin_token && admin_token === process.env.ADMIN_TOKEN) {
+  if (admin_token === expectedToken) {
+    console.log('Admin authentication successful');
     next();
   } else {
-    res.status(401).json({ success: false, message: 'Unauthorized' });
+    console.error('Admin token invalid - authentication failed');
+    res.status(401).json({ success: false, message: 'Unauthorized - Invalid admin token' });
   }
 };
 
 // Get current app status - Public endpoint
 router.get('/', async (req, res) => {
   try {
+    console.log('GET /app-status - Fetching current app status');
     const status = await AppStatus.getCurrentStatus();
 
+    console.log(`Returning app status: isOpen=${status.isOpen}`);
     res.json({
       success: true,
       isOpen: status.isOpen,
@@ -51,8 +69,11 @@ router.post('/update', isAdmin, async (req, res) => {
   try {
     const { isOpen, closeMessage } = req.body;
 
+    console.log(`POST /app-status/update - Updating app status: isOpen=${isOpen}, closeMessage="${closeMessage}"`);
+
     // Validate request
     if (typeof isOpen !== 'boolean') {
+      console.error('Invalid request: isOpen must be a boolean value');
       return res.status(400).json({
         success: false,
         message: 'isOpen must be a boolean value'
@@ -62,7 +83,7 @@ router.post('/update', isAdmin, async (req, res) => {
     // Update status in database
     const updatedStatus = await AppStatus.updateStatus(isOpen, closeMessage);
 
-    console.log(`App status updated: isOpen=${isOpen}, message="${closeMessage}"`);
+    console.log(`App status updated successfully: isOpen=${isOpen}, message="${closeMessage}"`);
 
     res.json({
       success: true,
