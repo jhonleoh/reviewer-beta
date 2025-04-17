@@ -40,7 +40,8 @@ const Admin = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"leaderboard" | "users" | "settings">("leaderboard");
-  const { isAppOpen, closeMessage, setAppStatus, isLoading } = useAppStatus();
+  const { state, setAppStatus, refreshAppStatus } = useAppStatus();
+  const { isOpen, closeMessage, isLoading } = state;
   const [customMessage, setCustomMessage] = useState(closeMessage);
   const [isAppStatusDialogOpen, setIsAppStatusDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"open" | "close">("close");
@@ -219,12 +220,12 @@ const Admin = () => {
 
                 <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
-                    <div className={`h-3 w-3 rounded-full ${isAppOpen ? 'bg-green-500' : 'bg-red-500'} animate-pulse`} />
-                    <span className="font-medium">{isAppOpen ? 'Open' : 'Closed'}</span>
+                    <div className={`h-3 w-3 rounded-full ${isOpen ? 'bg-green-500' : 'bg-red-500'} animate-pulse`} />
+                    <span className="font-medium">{isOpen ? 'Open' : 'Closed'}</span>
                   </div>
 
                   <div className="space-x-2">
-                    {isAppOpen ? (
+                    {isOpen ? (
                       <Button
                         onClick={() => openStatusDialog("close")}
                         variant="destructive"
@@ -248,7 +249,7 @@ const Admin = () => {
                   </div>
                 </div>
 
-                {!isAppOpen && (
+                {!isOpen && (
                   <Alert variant="warning" className="mb-3">
                     <AlertTriangle className="h-4 w-4" />
                     <AlertDescription>

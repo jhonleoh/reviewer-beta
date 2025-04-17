@@ -48,11 +48,18 @@ appStatusSchema.statics.getCurrentStatus = async function() {
 
     // If no status document exists, create a default one
     if (!status) {
-      status = await this.create({
-        statusId: 'app-status',
-        isOpen: true,
-        closeMessage: "We're currently undergoing maintenance. Please check back later."
-      });
+      console.log('No app status found, creating default with isOpen=true');
+      try {
+        status = await this.create({
+          statusId: 'app-status',
+          isOpen: true,
+          closeMessage: "We're currently undergoing maintenance. Please check back later."
+        });
+        console.log('Default app status created successfully');
+      } catch (createError) {
+        console.error('Error creating default app status:', createError);
+        return { ...DEFAULT_APP_STATUS };
+      }
     }
 
     return status;
@@ -66,33 +73,31 @@ appStatusSchema.statics.getCurrentStatus = async function() {
 // Static method to update the app status
 appStatusSchema.statics.updateStatus = async function(isOpen, closeMessage) {
   try {
-    // Make sure the schema validates before attempting the update
-    const validationDoc = new this({
-      statusId: 'app-status',
-      isOpen,
-      closeMessage,
-      updatedAt: new Date()
-    });
+    console.log(`Updating app status: isOpen=${isOpen}, message="${closeMessage}"`);
 
-    await validationDoc.validate();
+    // First, try to find the existing status
+    let status = await this.findOne({ statusId: 'app-status' });
 
-    // Find and update with validation
-    const updatedStatus = await this.findOneAndUpdate(
-      { statusId: 'app-status' },
-      {
+    if (status) {
+      // If it exists, update it
+      status.isOpen = isOpen;
+      status.closeMessage = closeMessage || status.closeMessage;
+      status.updatedAt = new Date();
+
+      await status.save();
+      console.log('App status updated via save()');
+    } else {
+      // If it doesn't exist, create a new one
+      status = await this.create({
+        statusId: 'app-status',
         isOpen,
-        closeMessage,
+        closeMessage: closeMessage || DEFAULT_APP_STATUS.closeMessage,
         updatedAt: new Date()
-      },
-      {
-        upsert: true, // Create if doesn't exist
-        new: true, // Return updated document
-        runValidators: true // Run schema validations
-      }
-    );
+      });
+      console.log('App status created via create() as it did not exist');
+    }
 
-    console.log('Updated app status in database:', updatedStatus);
-    return updatedStatus;
+    return status;
   } catch (error) {
     console.error('Error updating app status:', error);
     // If there's an error (like MongoDB connection issues), return default values with the requested changes

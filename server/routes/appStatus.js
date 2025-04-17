@@ -46,7 +46,7 @@ router.get('/', async (req, res) => {
     const status = await AppStatus.getCurrentStatus();
 
     console.log(`Returning app status: isOpen=${status.isOpen}`);
-    res.json({
+    return res.json({
       success: true,
       isOpen: status.isOpen,
       closeMessage: status.closeMessage,
@@ -55,7 +55,7 @@ router.get('/', async (req, res) => {
   } catch (error) {
     console.error('Error fetching app status:', error);
     // Return default status if there is any error (MongoDB connection or otherwise)
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       isOpen: DEFAULT_APP_STATUS.isOpen,
       closeMessage: DEFAULT_APP_STATUS.closeMessage,
@@ -85,8 +85,8 @@ router.post('/update', isAdmin, async (req, res) => {
 
     console.log(`App status updated successfully: isOpen=${updatedStatus.isOpen}, message="${updatedStatus.closeMessage}"`);
 
-    // Send response with consistent structure matching the LeaderboardManagement responses
-    return res.status(200).json({
+    // Return success response with the updated status
+    return res.json({
       success: true,
       message: isOpen ? 'Application opened successfully' : 'Application closed successfully',
       status: {
@@ -98,7 +98,7 @@ router.post('/update', isAdmin, async (req, res) => {
   } catch (error) {
     console.error('Error updating app status:', error);
 
-    // If there's an error, still update the status in memory but return a warning
+    // If there's an error, still return a success response with a warning
     const fallbackStatus = {
       ...DEFAULT_APP_STATUS,
       isOpen: req.body.isOpen,
@@ -106,7 +106,6 @@ router.post('/update', isAdmin, async (req, res) => {
       updatedAt: new Date()
     };
 
-    // Use status code 200 to ensure the frontend can process the response
     return res.status(200).json({
       success: true,
       warning: "Status updated but could not be saved to database",

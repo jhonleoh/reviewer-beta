@@ -46,7 +46,8 @@ const LoadingScreen = () => (
 
 // AppContent component to access useAppStatus hook
 const AppContent = () => {
-  const { isAppOpen, isLoading } = useAppStatus();
+  const { state } = useAppStatus();
+  const { isOpen, isLoading } = state;
 
   // Show loading screen while the app status is being fetched
   if (isLoading) {
@@ -56,7 +57,7 @@ const AppContent = () => {
   // If app is closed, only admin route should be accessible, rest show closed screen
   return (
     <Router>
-      {!isAppOpen && <AppClosedScreen />}
+      {!isOpen && <AppClosedScreen />}
       <Routes>
         {/* Admin route - always accessible */}
         <Route
@@ -73,7 +74,7 @@ const AppContent = () => {
         <Route path="/api-status" element={<Layout><StatusPage /></Layout>} />
 
         {/* Regular routes - only accessible when app is open */}
-        {isAppOpen && (
+        {isOpen && (
           <>
             <Route path="/" element={<Layout><Portal /></Layout>} />
             <Route path="/subject/:subjectId" element={<Layout><Subject /></Layout>} />
@@ -86,7 +87,7 @@ const AppContent = () => {
         )}
 
         {/* Wild card route for 404 */}
-        <Route path="*" element={isAppOpen ? <Layout><NotFound /></Layout> : <AppClosedScreen />} />
+        <Route path="*" element={isOpen ? <Layout><NotFound /></Layout> : <AppClosedScreen />} />
       </Routes>
     </Router>
   );

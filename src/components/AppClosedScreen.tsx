@@ -3,7 +3,8 @@ import { GanttChart, Clock, MailQuestion, Loader2 } from 'lucide-react';
 import { useAppStatus } from '@/context/AppStatusContext';
 
 const AppClosedScreen: React.FC = () => {
-  const { closeMessage, isLoading } = useAppStatus();
+  const { state } = useAppStatus();
+  const { closeMessage, isLoading } = state;
 
   // Show a loading indicator while the app status is being fetched
   if (isLoading) {
