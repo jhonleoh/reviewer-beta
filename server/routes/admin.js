@@ -1,55 +1,39 @@
 import express from 'express';
-// Import our custom hash function instead of crypto
-import { simpleHash, verifyPassword } from '../utils/hashUtils.js';
 
 const router = express.Router();
 
-// Using the simpleHash function (same as testHash.js) for consistency
-// This is the hash for "admin1234" using the custom simpleHash function
-const ADMIN_PASSWORD_HASH = "013ccc11013ccc11013ccc11013ccc11"; // Custom hash of "admin1234"
+// Hardcoded admin password - in a real production app, this would be stored securely
+const ADMIN_PASSWORD = "admin1234"; // Simple plaintext password for testing
 
-// Admin login endpoint
+// Admin login endpoint with minimal complexity
 router.post('/login', async (req, res) => {
   try {
     const { password } = req.body;
 
-    // Debug logging
-    console.log('Login attempt with password:', password);
+    console.log('Admin login attempt');
 
     if (!password) {
-      console.log('Password is required but was not provided');
       return res.status(400).json({
         success: false,
         message: 'Password is required'
       });
     }
 
-    // Use our simpleHash function to hash the password
-    const passwordHash = simpleHash(password);
+    // Simple direct comparison - no hashing for troubleshooting
+    if (password === ADMIN_PASSWORD) {
+      console.log('Admin authentication successful');
 
-    // Debug logging
-    console.log('Calculated hash:', passwordHash);
-    console.log('Expected hash:  ', ADMIN_PASSWORD_HASH);
-    console.log('Match:', passwordHash === ADMIN_PASSWORD_HASH);
+      // Use a fixed token for simplicity during testing
+      const adminToken = "admin-token-12345";
 
-    // Check if the hashed password matches
-    const isValid = passwordHash === ADMIN_PASSWORD_HASH;
-
-    if (isValid) {
-      // Debug logging
-      console.log('Password is valid, returning admin token');
-
-      // If valid, return the admin token to be stored in localStorage
       return res.json({
         success: true,
         message: 'Admin authenticated successfully',
-        token: process.env.ADMIN_TOKEN
+        token: adminToken
       });
     } else {
-      // Debug logging
-      console.log('Password is invalid');
+      console.log('Admin authentication failed - incorrect password');
 
-      // If invalid, return error
       return res.status(401).json({
         success: false,
         message: 'Invalid admin password'
@@ -64,38 +48,33 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// Change admin password endpoint (would be used in production)
+// Change admin password endpoint - simplified for testing
 router.post('/change-password', async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
     const adminToken = req.headers.admin_token;
 
-    // Verify the admin token
-    if (adminToken !== process.env.ADMIN_TOKEN) {
+    // Simple token check
+    if (adminToken !== "admin-token-12345") {
       return res.status(401).json({
         success: false,
         message: 'Unauthorized'
       });
     }
 
-    // Verify current password using the verifyPassword function
-    if (!verifyPassword(currentPassword, ADMIN_PASSWORD_HASH)) {
+    // Simple password check
+    if (currentPassword !== ADMIN_PASSWORD) {
       return res.status(401).json({
         success: false,
         message: 'Current password is incorrect'
       });
     }
 
-    // In a real application, you'd update the password in your database
-    // For this example, we'll just return success (since we can't modify constants at runtime)
-
+    // In a real app, you'd update the password in the database
     return res.json({
       success: true,
-      message: 'Password would be changed in a real application',
-      // Include the new password hash for reference (would be stored in DB in production)
-      newHash: simpleHash(newPassword)
+      message: 'Password would be changed in a real application'
     });
-
   } catch (error) {
     console.error('Error changing admin password:', error);
     res.status(500).json({

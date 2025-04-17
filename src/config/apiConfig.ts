@@ -3,6 +3,9 @@
 // Base API URL - use environment variable in production, fallback to localhost for development
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
+// For debugging
+console.log('API_BASE_URL:', API_BASE_URL);
+
 // API endpoints
 export const API_ENDPOINTS = {
   // Leaderboard endpoints
@@ -52,11 +55,19 @@ export const apiFetch = async <T>(
   try {
     // Get admin token from localStorage if it exists
     const adminToken = localStorage.getItem('admin_token');
+
+    // Debug token
+    if (adminToken) {
+      console.log('Using admin token for request');
+    }
+
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
       ...(adminToken && { 'admin_token': adminToken }),
       ...options.headers,
     };
+
+    console.log('Making API request to:', url);
 
     const response = await fetch(url, {
       ...options,
@@ -64,10 +75,12 @@ export const apiFetch = async <T>(
     });
 
     if (!response.ok) {
+      console.error('API error:', response.status, response.statusText);
       throw new Error(`API error: ${response.status} ${response.statusText}`);
     }
 
-    return await response.json() as T;
+    const data = await response.json();
+    return data as T;
   } catch (error) {
     console.error('API fetch error:', error);
     throw error;

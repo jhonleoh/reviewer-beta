@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Authentication Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .container {
+      border: 1px solid #ccc;
+      padding: 20px;
+      border-radius: 5px;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+    input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    button {
+      background-color: #4CAF50;
+      color: white;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #45a049;
+    }
+    .response {
+      margin-top: 20px;
+      padding: 15px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      background-color: #f9f9f9;
+      white-space: pre-wrap;
+    }
+    .success {
+      border-color: #4CAF50;
+      background-color: #e7f3e8;
+    }
+    .error {
+      border-color: #f44336;
+      background-color: #f9e7e7;
+    }
+  </style>
+</head>
+<body>
+  <h1>Admin Authentication Test</h1>
+  <p>Use this page to test the admin login functionality directly against the API.</p>
+
+  <div class="container">
+    <div class="form-group">
+      <label for="password">Admin Password:</label>
+      <input type="password" id="password" placeholder="Enter admin password">
+    </div>
+    <button id="loginBtn">Test Login</button>
+
+    <div id="responseContainer" class="response" style="display: none;">
+      <h3>Response:</h3>
+      <pre id="responseOutput"></pre>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const loginBtn = document.getElementById('loginBtn');
+      const passwordInput = document.getElementById('password');
+      const responseContainer = document.getElementById('responseContainer');
+      const responseOutput = document.getElementById('responseOutput');
+
+      loginBtn.addEventListener('click', async function() {
+        const password = passwordInput.value.trim();
+
+        if (!password) {
+          alert('Please enter a password');
+          return;
+        }
+
+        try {
+          // Using window.location to dynamically determine the API URL
+          const apiUrl = `${window.location.origin}/api/admin/login`;
+          console.log('Sending request to:', apiUrl);
+
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ password })
+          });
+
+          const data = await response.json();
+
+          // Display the response
+          responseContainer.style.display = 'block';
+          responseContainer.className = data.success ? 'response success' : 'response error';
+          responseOutput.textContent = JSON.stringify(data, null, 2);
+
+          // If login successful, show additional information
+          if (data.success && data.token) {
+            responseOutput.textContent += '\n\n-- Token Details --\n';
+            responseOutput.textContent += `Token: ${data.token}\n`;
+            responseOutput.textContent += '\nThis token would be stored in localStorage as "admin_token"';
+          }
+        } catch (error) {
+          console.error('Error:', error);
+          responseContainer.style.display = 'block';
+          responseContainer.className = 'response error';
+          responseOutput.textContent = `Error connecting to the server: ${error.message}`;
+        }
+      });
+    });
+  </script>
+</body>
+</html>

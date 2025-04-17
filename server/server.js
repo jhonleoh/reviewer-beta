@@ -35,6 +35,11 @@ app.get('/test-admin-login', (req, res) => {
   res.sendFile(path.join(process.cwd(), 'public', 'test-login.html'));
 });
 
+// New endpoint for the simplified admin test
+app.get('/admin-test', (req, res) => {
+  res.sendFile(path.join(process.cwd(), 'public', 'admin-test.html'));
+});
+
 // Enhanced health endpoint with more reliable MongoDB connection checking
 app.get('/api/health', async (req, res) => {
   const mongoStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
@@ -72,6 +77,7 @@ app.get('/api/health', async (req, res) => {
 const server = app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
   console.log(`Test admin login page: http://localhost:${PORT}/test-admin-login`);
+  console.log(`Simplified admin test page: http://localhost:${PORT}/admin-test`);
 });
 
 // Connect to MongoDB

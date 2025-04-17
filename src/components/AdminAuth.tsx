@@ -34,28 +34,36 @@ const AdminAuth = ({
     setLoading(true);
 
     try {
-      // Call the server for authentication
-      const response = await apiFetch<{ success: boolean; message: string; token: string }>(
-        API_ENDPOINTS.ADMIN.LOGIN,
-        {
-          method: 'POST',
-          body: JSON.stringify({ password })
-        }
-      );
+      console.log("Attempting admin login with password:", password);
 
-      if (response.success && response.token) {
+      // Simple direct fetch for debugging
+      const response = await fetch(API_ENDPOINTS.ADMIN.LOGIN, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ password })
+      });
+
+      const data = await response.json();
+      console.log("Admin login response:", data);
+
+      if (data.success && data.token) {
+        console.log("Admin login successful, storing token");
         // Store admin authentication and token in localStorage
         localStorage.setItem("admin_authenticated", "true");
-        localStorage.setItem("admin_token", response.token);
+        localStorage.setItem("admin_token", data.token);
+
         setPassword("");
         onAuthenticated();
         onOpenChange(false);
       } else {
-        setError("Authentication failed. Please try again.");
+        console.log("Admin login failed:", data.message);
+        setError(data.message || "Authentication failed. Please try again.");
       }
     } catch (error) {
       console.error("Admin authentication error:", error);
-      setError("Incorrect password. Please try again.");
+      setError("Error connecting to the server. Please try again.");
     } finally {
       setLoading(false);
     }
