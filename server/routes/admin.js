@@ -5,7 +5,7 @@ const router = express.Router();
 
 // In a production environment, you would store a properly hashed password in the database
 // For this example, we'll use a hashed version of "admin1234" - but you should change this
-const ADMIN_PASSWORD_HASH = "79R3e_kdC2BO1rVNTelEm2BrkSw-MtqssCHEuzr8H-cs"; // SHA-256 hash of "admin1234"
+const ADMIN_PASSWORD_HASH = "efd4777bf91d0b604ed6b54d4de9449b606b912c3e32daacb021c4bb3afc1fe7"; // SHA-256 hash of "admin1234"
 
 // Admin login endpoint
 router.post('/login', async (req, res) => {
