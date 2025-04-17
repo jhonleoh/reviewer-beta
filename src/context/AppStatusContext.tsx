@@ -1,6 +1,6 @@
 import type React from 'react';
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import { API_BASE_URL } from '@/config/apiConfig';
+import { API_BASE_URL, API_ENDPOINTS, apiFetch } from '@/config/apiConfig';
 
 interface AppStatusContextType {
   isAppOpen: boolean;
@@ -32,9 +32,11 @@ export const AppStatusProvider: React.FC<{ children: ReactNode }> = ({ children 
   const fetchAppStatus = async () => {
     try {
       setIsLoading(true);
-      const response = await fetch(`${API_BASE_URL}/app-status`);
+      console.log('Fetching app status from:', API_ENDPOINTS.APP_STATUS.GET);
+      const response = await fetch(API_ENDPOINTS.APP_STATUS.GET);
       const data = await response.json();
 
+      console.log('App status response:', data);
       if (data.success) {
         setIsAppOpen(data.isOpen);
         if (data.closeMessage) setCloseMessage(data.closeMessage);
@@ -61,36 +63,35 @@ export const AppStatusProvider: React.FC<{ children: ReactNode }> = ({ children 
   // Function to update app status (admin only)
   const setAppStatus = async (isOpen: boolean, message?: string): Promise<boolean> => {
     try {
-      // Get admin token from localStorage
-      const adminToken = localStorage.getItem('admin_token');
-      if (!adminToken) {
-        console.error('No admin token found');
-        return false;
-      }
+      const closeMessageToUse = message || closeMessage;
+      console.log(`Updating app status to: isOpen=${isOpen}, message="${closeMessageToUse}"`);
+      console.log('Request URL:', API_ENDPOINTS.APP_STATUS.UPDATE);
 
-      // Update status via API
-      const response = await fetch(`${API_BASE_URL}/app-status/update`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'admin_token': adminToken
-        },
-        body: JSON.stringify({
-          isOpen,
-          closeMessage: message || closeMessage
-        })
-      });
+      // Use the apiFetch utility with proper error handling, same as LeaderboardManagement
+      const data = await apiFetch(
+        API_ENDPOINTS.APP_STATUS.UPDATE,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            isOpen,
+            closeMessage: closeMessageToUse
+          })
+        }
+      );
 
-      const data = await response.json();
+      console.log('Response data:', data);
 
-      if (data.success) {
+      // Update local state immediately based on the response
+      if (data.status) {
         setIsAppOpen(data.status.isOpen);
         setCloseMessage(data.status.closeMessage);
-        return true;
-      } else {
-        console.error('Failed to update app status:', data.message);
-        return false;
+      } else if (typeof data.isOpen === 'boolean') {
+        // Handle the case where the response structure is different
+        setIsAppOpen(data.isOpen);
+        if (data.closeMessage) setCloseMessage(data.closeMessage);
       }
+
+      return true;
     } catch (error) {
       console.error('Error updating app status:', error);
       return false;

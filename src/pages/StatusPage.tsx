@@ -10,7 +10,7 @@ export const StatusPage = () => {
   const { toast } = useToast();
   const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
   const [message, setMessage] = useState("Checking API connection...");
-  const [endpointStatus, setEndpointStatus] = useState<Record<string, "loading" | "success" | "error"> & { mongoDetails?: any }>({
+  const [endpointStatus, setEndpointStatus] = useState<Record<string, "loading" | "success" | "error"> & { mongoDetails?: Record<string, boolean | number> }>({
     health: "loading",
     leaderboard: "loading",
     mongodb: "loading",  // Add MongoDB status separately
@@ -20,7 +20,7 @@ export const StatusPage = () => {
   const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
 
   // Modified checkEndpoint to handle MongoDB status checking differently
-  const checkEndpoint = useCallback(async (endpoint: string): Promise<{ isReachable: boolean; responseData?: any }> => {
+  const checkEndpoint = useCallback(async (endpoint: string): Promise<{ isReachable: boolean; responseData?: Record<string, unknown> }> => {
     try {
       const response = await fetch(`${apiUrl}/${endpoint}`);
       console.log(`Endpoint ${endpoint} status:`, response.status);
@@ -72,7 +72,7 @@ export const StatusPage = () => {
       setEndpointStatus(prev => ({
         ...prev,
         mongodb: mongoStatus,
-        mongoDetails: mongoDetails
+        mongoDetails: mongoDetails as Record<string, boolean | number> | undefined
       }));
 
       // Check leaderboard endpoint separately
@@ -126,8 +126,30 @@ export const StatusPage = () => {
   };
 
   return (
-    <div className="container mx-auto py-8">
-      <h1 className="text-3xl font-bold mb-6">API Status</h1>
+    <div className="container mx-auto py-4 md:py-8">
+      <div className="mb-6 flex items-center justify-between">
+        <div className="flex items-center">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("/")}
+            className="mr-4"
+          >
+            ← Back to Portal
+          </Button>
+          <h1 className="text-2xl font-bold">API Status</h1>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleRefresh}
+          disabled={isRefreshing}
+          className="flex items-center gap-1"
+        >
+          <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
+      </div>
 
       <Card className="mb-8">
         <CardHeader>
@@ -147,17 +169,17 @@ export const StatusPage = () => {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-4 rounded-md border p-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-md border p-4">
               <div className="font-medium">Configured API URL</div>
-              <div className="col-span-2 font-mono text-sm">{apiUrl}</div>
+              <div className="md:col-span-2 font-mono text-sm break-all">{apiUrl}</div>
             </div>
 
             <h3 className="font-semibold mt-4">Endpoint Status</h3>
 
             <div className="space-y-2">
-              <div className="grid grid-cols-3 gap-4 rounded-md border p-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-md border p-4">
                 <div className="font-medium">/health</div>
-                <div className="col-span-2 flex items-center">
+                <div className="md:col-span-2 flex items-center">
                   {endpointStatus.health === "loading" ? (
                     <RefreshCw className="h-4 w-4 animate-spin text-yellow-500 mr-2" />
                   ) : endpointStatus.health === "success" ? (
@@ -170,9 +192,9 @@ export const StatusPage = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-4 rounded-md border p-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-md border p-4">
                 <div className="font-medium">MongoDB Connection</div>
-                <div className="col-span-2 flex items-center">
+                <div className="md:col-span-2 flex items-center">
                   {endpointStatus.mongodb === "loading" ? (
                     <RefreshCw className="h-4 w-4 animate-spin text-yellow-500 mr-2" />
                   ) : endpointStatus.mongodb === "success" ? (
@@ -201,9 +223,9 @@ export const StatusPage = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-4 rounded-md border p-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-md border p-4">
                 <div className="font-medium">/leaderboard</div>
-                <div className="col-span-2 flex items-center">
+                <div className="md:col-span-2 flex items-center">
                   {endpointStatus.leaderboard === "loading" ? (
                     <RefreshCw className="h-4 w-4 animate-spin text-yellow-500 mr-2" />
                   ) : endpointStatus.leaderboard === "success" ? (
@@ -218,19 +240,6 @@ export const StatusPage = () => {
             </div>
           </div>
         </CardContent>
-        <CardFooter className="flex justify-between">
-          <Button variant="outline" onClick={() => navigate(-1)}>
-            Back
-          </Button>
-          <Button
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="flex items-center gap-2"
-          >
-            {isRefreshing && <RefreshCw className="h-4 w-4 animate-spin" />}
-            Refresh Status
-          </Button>
-        </CardFooter>
       </Card>
 
       <Card>

@@ -66,7 +66,18 @@ appStatusSchema.statics.getCurrentStatus = async function() {
 // Static method to update the app status
 appStatusSchema.statics.updateStatus = async function(isOpen, closeMessage) {
   try {
-    return this.findOneAndUpdate(
+    // Make sure the schema validates before attempting the update
+    const validationDoc = new this({
+      statusId: 'app-status',
+      isOpen,
+      closeMessage,
+      updatedAt: new Date()
+    });
+
+    await validationDoc.validate();
+
+    // Find and update with validation
+    const updatedStatus = await this.findOneAndUpdate(
       { statusId: 'app-status' },
       {
         isOpen,
@@ -79,6 +90,9 @@ appStatusSchema.statics.updateStatus = async function(isOpen, closeMessage) {
         runValidators: true // Run schema validations
       }
     );
+
+    console.log('Updated app status in database:', updatedStatus);
+    return updatedStatus;
   } catch (error) {
     console.error('Error updating app status:', error);
     // If there's an error (like MongoDB connection issues), return default values with the requested changes

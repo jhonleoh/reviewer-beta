@@ -67,12 +67,30 @@ const Admin = () => {
   // Handle app status change
   const handleAppStatusChange = async () => {
     setIsUpdatingStatus(true);
+
+    // Verify admin token exists
+    const adminToken = localStorage.getItem('admin_token');
+    if (!adminToken) {
+      toast({
+        title: "Authentication Error",
+        description: "Admin token not found. Please log out and log in again.",
+        variant: "destructive",
+      });
+      setIsUpdatingStatus(false);
+      setIsAppStatusDialogOpen(false);
+      return;
+    }
+
     try {
-      const success = await (dialogMode === "close"
+      console.log(`Attempting to change app status to: ${dialogMode === "close" ? "closed" : "open"}`);
+
+      // Always close the dialog after attempting to update, regardless of result
+      const result = await (dialogMode === "close"
         ? setAppStatus(false, customMessage)
         : setAppStatus(true));
 
-      if (success) {
+      // Show toast notification based on the result
+      if (result) {
         toast({
           title: dialogMode === "close" ? "Application Closed" : "Application Opened",
           description: dialogMode === "close"
@@ -83,7 +101,7 @@ const Admin = () => {
       } else {
         toast({
           title: "Status Update Failed",
-          description: "There was an error updating the application status. Please try again.",
+          description: "There was an error updating the application status. Please check the console for details.",
           variant: "destructive",
         });
       }
@@ -91,10 +109,11 @@ const Admin = () => {
       console.error("Error updating app status:", error);
       toast({
         title: "Status Update Failed",
-        description: "There was an error updating the application status. Please try again.",
+        description: "There was an error updating the application status. Please check the console for details.",
         variant: "destructive",
       });
     } finally {
+      // Always close the dialog and reset loading state
       setIsAppStatusDialogOpen(false);
       setIsUpdatingStatus(false);
     }

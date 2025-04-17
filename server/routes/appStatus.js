@@ -83,9 +83,10 @@ router.post('/update', isAdmin, async (req, res) => {
     // Update status in database
     const updatedStatus = await AppStatus.updateStatus(isOpen, closeMessage);
 
-    console.log(`App status updated successfully: isOpen=${isOpen}, message="${closeMessage}"`);
+    console.log(`App status updated successfully: isOpen=${updatedStatus.isOpen}, message="${updatedStatus.closeMessage}"`);
 
-    res.json({
+    // Send response with consistent structure matching the LeaderboardManagement responses
+    return res.status(200).json({
       success: true,
       message: isOpen ? 'Application opened successfully' : 'Application closed successfully',
       status: {
@@ -105,7 +106,8 @@ router.post('/update', isAdmin, async (req, res) => {
       updatedAt: new Date()
     };
 
-    res.status(200).json({
+    // Use status code 200 to ensure the frontend can process the response
+    return res.status(200).json({
       success: true,
       warning: "Status updated but could not be saved to database",
       message: fallbackStatus.isOpen ? 'Application opened with warning' : 'Application closed with warning',

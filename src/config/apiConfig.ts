@@ -43,6 +43,12 @@ export const API_ENDPOINTS = {
     CHANGE_PASSWORD: `${API_BASE_URL}/admin/change-password`,
   },
 
+  // App Status endpoints
+  APP_STATUS: {
+    GET: `${API_BASE_URL}/app-status`,
+    UPDATE: `${API_BASE_URL}/app-status/update`,
+  },
+
   // Health check endpoint
   HEALTH: `${API_BASE_URL}/health`
 };

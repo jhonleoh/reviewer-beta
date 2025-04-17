@@ -9,6 +9,7 @@ import Flashcards from "@/pages/Flashcards";
 import Archive from "@/pages/Archive";
 import Leaderboard from "@/pages/Leaderboard";
 import Status from "@/pages/Status";
+import StatusPage from "@/pages/StatusPage";
 import NotFound from "@/pages/NotFound";
 import Admin from "@/pages/Admin";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -67,8 +68,9 @@ const AppContent = () => {
           }
         />
 
-        {/* Status page - always accessible */}
-        <Route path="/status" element={<Status />} />
+        {/* Status pages - always accessible */}
+        <Route path="/status" element={<Layout><Status /></Layout>} />
+        <Route path="/api-status" element={<Layout><StatusPage /></Layout>} />
 
         {/* Regular routes - only accessible when app is open */}
         {isAppOpen && (
