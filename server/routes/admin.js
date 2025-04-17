@@ -1,11 +1,12 @@
 import express from 'express';
-import crypto from 'crypto';
+// Import our custom hash function instead of crypto
+import { simpleHash, verifyPassword } from '../utils/hashUtils.js';
 
 const router = express.Router();
 
-// In a production environment, you would store a properly hashed password in the database
-// For this example, we'll use a hashed version of "admin1234" - this is the correct hash
-const ADMIN_PASSWORD_HASH = "ac9689e2272427085e35b9d3e3e8bed88cb3434828b43b86fc0596cad4c6e270"; // SHA-256 hash of "admin1234"
+// Using the simpleHash function (same as testHash.js) for consistency
+// This is the hash for "admin1234" using the custom simpleHash function
+const ADMIN_PASSWORD_HASH = "013ccc11013ccc11013ccc11013ccc11"; // Custom hash of "admin1234"
 
 // Admin login endpoint
 router.post('/login', async (req, res) => {
@@ -23,8 +24,8 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // Hash the provided password (SHA-256)
-    const passwordHash = crypto.createHash('sha256').update(password).digest('hex');
+    // Use our simpleHash function to hash the password
+    const passwordHash = simpleHash(password);
 
     // Debug logging
     console.log('Calculated hash:', passwordHash);
@@ -77,9 +78,8 @@ router.post('/change-password', async (req, res) => {
       });
     }
 
-    // Verify current password
-    const currentPasswordHash = crypto.createHash('sha256').update(currentPassword).digest('hex');
-    if (currentPasswordHash !== ADMIN_PASSWORD_HASH) {
+    // Verify current password using the verifyPassword function
+    if (!verifyPassword(currentPassword, ADMIN_PASSWORD_HASH)) {
       return res.status(401).json({
         success: false,
         message: 'Current password is incorrect'
@@ -91,7 +91,9 @@ router.post('/change-password', async (req, res) => {
 
     return res.json({
       success: true,
-      message: 'Password would be changed in a real application'
+      message: 'Password would be changed in a real application',
+      // Include the new password hash for reference (would be stored in DB in production)
+      newHash: simpleHash(newPassword)
     });
 
   } catch (error) {
