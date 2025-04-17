@@ -3,7 +3,7 @@ import express from 'express';
 const router = express.Router();
 
 // Hardcoded admin password - in a real production app, this would be stored securely
-const ADMIN_PASSWORD = "@LEO22"; // Simple plaintext password for testing
+const ADMIN_PASSWORD = "admin1234"; // Simple plaintext password for testing
 
 // Admin login endpoint with minimal complexity
 router.post('/login', async (req, res) => {
@@ -23,8 +23,9 @@ router.post('/login', async (req, res) => {
     if (password === ADMIN_PASSWORD) {
       console.log('Admin authentication successful');
 
-      // Use a fixed token for simplicity during testing
-      const adminToken = "testtest";
+      // Get admin token from environment variables
+      const adminToken = process.env.ADMIN_TOKEN || 'test123admin456';
+      console.log(`Using admin token from env: ${adminToken.substring(0, 3)}...${adminToken.substring(adminToken.length - 3)}`);
 
       return res.json({
         success: true,
@@ -53,9 +54,10 @@ router.post('/change-password', async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
     const adminToken = req.headers.admin_token;
+    const expectedToken = process.env.ADMIN_TOKEN || 'test123admin456';
 
     // Simple token check
-    if (adminToken !== "admin-token-12345") {
+    if (adminToken !== expectedToken) {
       return res.status(401).json({
         success: false,
         message: 'Unauthorized'
