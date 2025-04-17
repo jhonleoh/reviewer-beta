@@ -61,12 +61,22 @@ const LeaderboardManagement = () => {
   const [success, setSuccess] = useState<string | null>(null);
   const [entryToDelete, setEntryToDelete] = useState<LeaderboardEntry | null>(null);
   const [entryToEdit, setEntryToEdit] = useState<LeaderboardEntry | null>(null);
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     name: "",
     subjectId: "",
     score: 0,
     totalQuestions: 0,
-    percentage: 0
+    percentage: 0,
+    timestamp: new Date()
+  });
+  const [newEntryForm, setNewEntryForm] = useState({
+    name: "",
+    subjectId: "",
+    score: 0,
+    totalQuestions: 0,
+    percentage: 0,
+    timestamp: new Date()
   });
 
   // Load entries only on mount or manual refresh
@@ -161,6 +171,61 @@ const LeaderboardManagement = () => {
     }
   };
 
+  // Add new entry
+  const addEntry = async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      // Format the date before sending
+      const formattedEntry = {
+        ...newEntryForm,
+        timestamp: new Date(newEntryForm.timestamp).toISOString()
+      };
+
+      // Call the API to create a new entry
+      const createdEntry = await apiFetch<LeaderboardEntry>(
+        API_ENDPOINTS.LEADERBOARD.ADD_ENTRY,
+        {
+          method: 'POST',
+          body: JSON.stringify(formattedEntry)
+        }
+      );
+
+      // Update local state for immediate feedback
+      setEntries([createdEntry, ...entries]);
+
+      // Update the main state in LeaderboardContext
+      dispatch({ type: "ADD_ENTRY", payload: createdEntry });
+
+      setSuccess("New entry added successfully");
+      setIsAddDialogOpen(false);
+
+      // Reset the form for next time
+      setNewEntryForm({
+        name: "",
+        subjectId: "",
+        score: 0,
+        totalQuestions: 0,
+        percentage: 0,
+        timestamp: new Date()
+      });
+
+      // Refresh leaderboard data to ensure consistency
+      setTimeout(() => {
+        refreshLeaderboard().catch(console.error);
+      }, 1000);
+
+      // Clear success message after 3 seconds
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (error) {
+      console.error("Error adding new entry:", error);
+      setError("Failed to add new entry. There might be an issue with the server connection.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Update entry
   const updateEntry = async () => {
     if (!entryToEdit?._id) return;
@@ -169,12 +234,18 @@ const LeaderboardManagement = () => {
     setError(null);
 
     try {
+      // Format the date before sending
+      const formattedEditForm = {
+        ...editForm,
+        timestamp: new Date(editForm.timestamp).toISOString()
+      };
+
       // Call the API to update the entry
       const updatedEntry = await apiFetch<LeaderboardEntry>(
         API_ENDPOINTS.LEADERBOARD.UPDATE_ENTRY(entryToEdit._id),
         {
           method: 'PUT',
-          body: JSON.stringify(editForm)
+          body: JSON.stringify(formattedEditForm)
         }
       );
 
@@ -212,6 +283,12 @@ const LeaderboardManagement = () => {
     return new Date(timestamp).toLocaleString();
   };
 
+  // Format timestamp for date input
+  const formatDateForInput = (timestamp: Date | number) => {
+    const date = new Date(timestamp);
+    return date.toISOString().slice(0, 16); // Format: "YYYY-MM-DDThh:mm"
+  };
+
   // Setup edit form when an entry is selected
   useEffect(() => {
     if (entryToEdit) {
@@ -220,26 +297,33 @@ const LeaderboardManagement = () => {
         subjectId: entryToEdit.subjectId,
         score: entryToEdit.score,
         totalQuestions: entryToEdit.totalQuestions,
-        percentage: entryToEdit.percentage
+        percentage: entryToEdit.percentage,
+        timestamp: new Date(entryToEdit.timestamp)
       });
     }
   }, [entryToEdit]);
 
-  // Handle score change without auto-saving
-  const handleScoreChange = (score: number) => {
-    const percentage = (score / editForm.totalQuestions) * 100;
-    setEditForm({
-      ...editForm,
+  // Handle score change
+  const handleScoreChange = (score: number, isNewEntry = false) => {
+    const form = isNewEntry ? newEntryForm : editForm;
+    const setForm = isNewEntry ? setNewEntryForm : setEditForm;
+
+    const percentage = (score / form.totalQuestions) * 100;
+    setForm({
+      ...form,
       score,
       percentage: Number.isNaN(percentage) ? 0 : percentage
     });
   };
 
-  // Handle total questions change without auto-saving
-  const handleTotalQuestionsChange = (totalQuestions: number) => {
-    const percentage = (editForm.score / totalQuestions) * 100;
-    setEditForm({
-      ...editForm,
+  // Handle total questions change
+  const handleTotalQuestionsChange = (totalQuestions: number, isNewEntry = false) => {
+    const form = isNewEntry ? newEntryForm : editForm;
+    const setForm = isNewEntry ? setNewEntryForm : setEditForm;
+
+    const percentage = (form.score / totalQuestions) * 100;
+    setForm({
+      ...form,
       totalQuestions,
       percentage: Number.isNaN(percentage) ? 0 : percentage
     });
@@ -256,15 +340,25 @@ const LeaderboardManagement = () => {
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <span>Leaderboard Management</span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadEntries}
-            disabled={loading}
-          >
-            <RefreshCw className={`mr-1 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
+          <div className="flex space-x-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadEntries}
+              disabled={loading}
+            >
+              <RefreshCw className={`mr-1 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => setIsAddDialogOpen(true)}
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              Add Entry
+            </Button>
+          </div>
         </CardTitle>
         <CardDescription>
           View, edit, and manage leaderboard entries.
@@ -390,6 +484,98 @@ const LeaderboardManagement = () => {
         </div>
       </CardFooter>
 
+      {/* Add Entry Dialog */}
+      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add New Leaderboard Entry</DialogTitle>
+            <DialogDescription>
+              Create a new entry in the leaderboard.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Name</label>
+              <Input
+                value={newEntryForm.name}
+                onChange={(e) => setNewEntryForm({...newEntryForm, name: e.target.value})}
+                placeholder="Student name"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Subject</label>
+              <Select
+                value={newEntryForm.subjectId}
+                onValueChange={(value) => setNewEntryForm({...newEntryForm, subjectId: value})}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a subject" />
+                </SelectTrigger>
+                <SelectContent>
+                  {subjects.map(subject => (
+                    <SelectItem key={subject.id} value={subject.id}>
+                      {subject.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Score</label>
+                <Input
+                  type="number"
+                  value={newEntryForm.score}
+                  onChange={(e) => handleScoreChange(Number.parseInt(e.target.value), true)}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Total Questions</label>
+                <Input
+                  type="number"
+                  value={newEntryForm.totalQuestions}
+                  onChange={(e) => handleTotalQuestionsChange(Number.parseInt(e.target.value), true)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Percentage</label>
+              <Input
+                type="number"
+                value={newEntryForm.percentage.toFixed(1)}
+                disabled
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Date & Time</label>
+              <Input
+                type="datetime-local"
+                value={formatDateForInput(newEntryForm.timestamp)}
+                onChange={(e) => setNewEntryForm({...newEntryForm, timestamp: new Date(e.target.value)})}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={addEntry}
+              disabled={loading || !newEntryForm.name || !newEntryForm.subjectId}
+            >
+              {loading ? "Creating..." : "Create Entry"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Edit Entry Dialog */}
       {entryToEdit && (
         <Dialog open={!!entryToEdit} onOpenChange={(open) => !open && setEntryToEdit(null)}>
@@ -455,6 +641,15 @@ const LeaderboardManagement = () => {
                   type="number"
                   value={editForm.percentage.toFixed(1)}
                   disabled
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Date & Time</label>
+                <Input
+                  type="datetime-local"
+                  value={formatDateForInput(editForm.timestamp)}
+                  onChange={(e) => setEditForm({...editForm, timestamp: new Date(e.target.value)})}
                 />
               </div>
             </div>

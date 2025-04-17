@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Card,
@@ -23,16 +23,28 @@ import {
   Filter,
   Award,
   Users,
-  Lock
+  Power,
+  AlertTriangle,
+  Loader2
 } from "lucide-react";
 import { useLeaderboard, type LeaderboardEntry } from "@/context/LeaderboardContext";
 import { subjects } from "@/data/subjects";
 import LeaderboardManagement from "./admin/LeaderboardManagement";
-import SubjectManagement from "./admin/SubjectManagement";
+import { useAppStatus } from "@/context/AppStatusContext";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/use-toast";
 
 const Admin = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<"leaderboard" | "subjects" | "users" | "settings">("leaderboard");
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState<"leaderboard" | "users" | "settings">("leaderboard");
+  const { isAppOpen, closeMessage, setAppStatus, isLoading } = useAppStatus();
+  const [customMessage, setCustomMessage] = useState(closeMessage);
+  const [isAppStatusDialogOpen, setIsAppStatusDialogOpen] = useState(false);
+  const [dialogMode, setDialogMode] = useState<"open" | "close">("close");
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
   // Handle admin logout
   const handleLogout = () => {
@@ -40,6 +52,62 @@ const Admin = () => {
     localStorage.removeItem("admin_token");
     navigate("/");
   };
+
+  // Update custom message whenever closeMessage changes
+  useEffect(() => {
+    setCustomMessage(closeMessage);
+  }, [closeMessage]);
+
+  // Open dialog to confirm app status change
+  const openStatusDialog = (mode: "open" | "close") => {
+    setDialogMode(mode);
+    setIsAppStatusDialogOpen(true);
+  };
+
+  // Handle app status change
+  const handleAppStatusChange = async () => {
+    setIsUpdatingStatus(true);
+    try {
+      const success = await (dialogMode === "close"
+        ? setAppStatus(false, customMessage)
+        : setAppStatus(true));
+
+      if (success) {
+        toast({
+          title: dialogMode === "close" ? "Application Closed" : "Application Opened",
+          description: dialogMode === "close"
+            ? "The app is now closed to users. Only admins can access it."
+            : "The app is now open to all users.",
+          variant: "default",
+        });
+      } else {
+        toast({
+          title: "Status Update Failed",
+          description: "There was an error updating the application status. Please try again.",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error("Error updating app status:", error);
+      toast({
+        title: "Status Update Failed",
+        description: "There was an error updating the application status. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAppStatusDialogOpen(false);
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto px-3 py-4 flex flex-col items-center justify-center min-h-[60vh]">
+        <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
+        <p className="text-center text-muted-foreground">Loading application status...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto px-3 py-4 md:px-4 md:py-6">
@@ -78,16 +146,11 @@ const Admin = () => {
 
       {/* Dashboard Tabs */}
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)}>
-        <TabsList className="mb-6 grid w-full grid-cols-4">
+        <TabsList className="mb-6 grid w-full grid-cols-3">
           <TabsTrigger value="leaderboard" className="flex items-center gap-1">
             <Award className="h-4 w-4" />
             <span className="hidden sm:inline">Leaderboard</span>
             <span className="sm:hidden">Scores</span>
-          </TabsTrigger>
-          <TabsTrigger value="subjects" className="flex items-center gap-1">
-            <Lock className="h-4 w-4" />
-            <span className="hidden sm:inline">Subjects</span>
-            <span className="sm:hidden">Subjects</span>
           </TabsTrigger>
           <TabsTrigger value="users" className="flex items-center gap-1">
             <Users className="h-4 w-4" />
@@ -102,11 +165,6 @@ const Admin = () => {
         {/* Leaderboard Management Tab */}
         <TabsContent value="leaderboard">
           <LeaderboardManagement />
-        </TabsContent>
-
-        {/* Subject Management Tab */}
-        <TabsContent value="subjects">
-          <SubjectManagement />
         </TabsContent>
 
         {/* Users Management Tab - Placeholder */}
@@ -126,7 +184,7 @@ const Admin = () => {
           </Card>
         </TabsContent>
 
-        {/* Settings Tab - Placeholder */}
+        {/* Settings Tab with App Status */}
         <TabsContent value="settings">
           <Card>
             <CardHeader>
@@ -135,14 +193,124 @@ const Admin = () => {
                 Configure admin preferences and system settings.
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="flex justify-center items-center p-6">
-                <p className="text-muted-foreground">Settings functionality coming soon.</p>
+            <CardContent className="space-y-6">
+              {/* App Status Control */}
+              <div className="rounded-lg border p-4">
+                <h3 className="text-lg font-medium mb-4">Application Status</h3>
+
+                <div className="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <div className={`h-3 w-3 rounded-full ${isAppOpen ? 'bg-green-500' : 'bg-red-500'} animate-pulse`} />
+                    <span className="font-medium">{isAppOpen ? 'Open' : 'Closed'}</span>
+                  </div>
+
+                  <div className="space-x-2">
+                    {isAppOpen ? (
+                      <Button
+                        onClick={() => openStatusDialog("close")}
+                        variant="destructive"
+                        size="sm"
+                        className="gap-1.5"
+                      >
+                        <Power className="h-4 w-4" />
+                        Close App
+                      </Button>
+                    ) : (
+                      <Button
+                        onClick={() => openStatusDialog("open")}
+                        variant="default"
+                        size="sm"
+                        className="gap-1.5"
+                      >
+                        <Power className="h-4 w-4" />
+                        Open App
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {!isAppOpen && (
+                  <Alert variant="warning" className="mb-3">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertDescription>
+                      The application is currently closed to users. Only administrators can access it.
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <div>
+                  <h4 className="text-sm font-medium mb-2">Closed Mode Message</h4>
+                  <Textarea
+                    placeholder="Enter message to display when app is closed..."
+                    value={customMessage}
+                    onChange={(e) => setCustomMessage(e.target.value)}
+                    rows={3}
+                    className="w-full"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    This message will be shown to users when the application is closed.
+                  </p>
+                </div>
+              </div>
+
+              {/* Additional settings can be added here */}
+              <div className="rounded-lg border p-4">
+                <h3 className="text-lg font-medium mb-2">Other Settings</h3>
+                <p className="text-muted-foreground">
+                  Additional settings and configuration options will be available in future updates.
+                </p>
               </div>
             </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* App Status Change Confirmation Dialog */}
+      <Dialog open={isAppStatusDialogOpen} onOpenChange={setIsAppStatusDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{dialogMode === "close" ? "Close Application?" : "Open Application?"}</DialogTitle>
+            <DialogDescription>
+              {dialogMode === "close"
+                ? "This will prevent all users from accessing the application until you reopen it."
+                : "This will make the application accessible to all users again."}
+            </DialogDescription>
+          </DialogHeader>
+
+          {dialogMode === "close" && (
+            <div className="py-4">
+              <h4 className="text-sm font-medium mb-2">Message for Users</h4>
+              <Textarea
+                placeholder="Enter message to display when app is closed..."
+                value={customMessage}
+                onChange={(e) => setCustomMessage(e.target.value)}
+                rows={3}
+                className="w-full"
+              />
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsAppStatusDialogOpen(false)} disabled={isUpdatingStatus}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleAppStatusChange}
+              variant={dialogMode === "close" ? "destructive" : "default"}
+              disabled={isUpdatingStatus}
+            >
+              {isUpdatingStatus ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Updating...
+                </>
+              ) : (
+                dialogMode === "close" ? "Close Application" : "Open Application"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

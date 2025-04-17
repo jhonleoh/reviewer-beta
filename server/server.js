@@ -4,8 +4,8 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
 import leaderboardRoutes from './routes/leaderboard.js';
-import subjectsRoutes from './routes/subjects.js';
 import adminRoutes from './routes/admin.js';
+import appStatusRoutes from './routes/appStatus.js'; // Added appStatus route
 
 // Load environment variables
 dotenv.config();
@@ -27,8 +27,8 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 
 // Routes
 app.use('/api/leaderboard', leaderboardRoutes);
-app.use('/api/subjects', subjectsRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/app-status', appStatusRoutes); // Added appStatus route
 
 // Test endpoint for admin password verification
 app.get('/test-admin-login', (req, res) => {

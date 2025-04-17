@@ -4,7 +4,7 @@
 import crypto from 'crypto';
 
 // The default admin password
-const password = "admin1234";
+const password = "@LEO22";
 
 // Calculate SHA-256 hash
 const hash = crypto.createHash('sha256').update(password).digest('hex');
