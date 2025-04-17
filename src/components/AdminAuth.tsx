@@ -11,9 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Shield, AlertCircle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-
-// In a production app, this should be in an environment variable and properly secured
-const ADMIN_PASSWORD = "admin1234";
+import { API_ENDPOINTS, apiFetch } from "@/config/apiConfig";
 
 interface AdminAuthProps {
   isOpen: boolean;
@@ -30,25 +28,37 @@ const AdminAuth = ({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
-    // Simulate a short delay for better UX
-    setTimeout(() => {
-      if (password === ADMIN_PASSWORD) {
-        // Store admin authentication in localStorage
+    try {
+      // Call the server for authentication
+      const response = await apiFetch<{ success: boolean; message: string; token: string }>(
+        API_ENDPOINTS.ADMIN.LOGIN,
+        {
+          method: 'POST',
+          body: JSON.stringify({ password })
+        }
+      );
+
+      if (response.success && response.token) {
+        // Store admin authentication and token in localStorage
         localStorage.setItem("admin_authenticated", "true");
+        localStorage.setItem("admin_token", response.token);
         setPassword("");
         onAuthenticated();
         onOpenChange(false);
       } else {
-        setError("Incorrect password. Please try again.");
+        setError("Authentication failed. Please try again.");
       }
-
+    } catch (error) {
+      console.error("Admin authentication error:", error);
+      setError("Incorrect password. Please try again.");
+    } finally {
       setLoading(false);
-    }, 500);
+    }
   };
 
   return (

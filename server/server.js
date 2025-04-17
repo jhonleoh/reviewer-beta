@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import leaderboardRoutes from './routes/leaderboard.js';
+import subjectsRoutes from './routes/subjects.js';
+import adminRoutes from './routes/admin.js'; // Added admin route
 
 // Load environment variables
 dotenv.config();
@@ -21,6 +23,8 @@ app.use(express.json());
 
 // Routes
 app.use('/api/leaderboard', leaderboardRoutes);
+app.use('/api/subjects', subjectsRoutes);
+app.use('/api/admin', adminRoutes); // Included admin route
 
 // Enhanced health endpoint with more reliable MongoDB connection checking
 app.get('/api/health', async (req, res) => {

@@ -33,14 +33,14 @@ const PasswordPrompt = ({
 
   const { authenticateSubject } = usePrivacy();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
-    // Simulate a short delay for better UX
-    setTimeout(() => {
-      const isAuthenticated = authenticateSubject(subjectId, password);
+    try {
+      // Use the async authenticateSubject method
+      const isAuthenticated = await authenticateSubject(subjectId, password);
 
       if (isAuthenticated) {
         setPassword("");
@@ -49,9 +49,12 @@ const PasswordPrompt = ({
       } else {
         setError("Incorrect password. Please try again.");
       }
-
+    } catch (error) {
+      console.error("Authentication error:", error);
+      setError("An error occurred during authentication. Please try again.");
+    } finally {
       setLoading(false);
-    }, 500);
+    }
   };
 
   return (

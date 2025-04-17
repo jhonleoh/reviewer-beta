@@ -24,6 +24,22 @@ export const API_ENDPOINTS = {
     DELETE_ENTRY: (id: string) => `${API_BASE_URL}/leaderboard/${id}`,
   },
 
+  // Subject endpoints
+  SUBJECTS: {
+    BASE: `${API_BASE_URL}/subjects`,
+    VERIFY_PASSWORD: `${API_BASE_URL}/subjects/verify-password`,
+    GET_ALL_PASSWORDS: `${API_BASE_URL}/subjects`,
+    GET_PASSWORD: (subjectId: string) => `${API_BASE_URL}/subjects/${subjectId}`,
+    UPDATE_PASSWORD: `${API_BASE_URL}/subjects`,
+    DELETE_PASSWORD: (subjectId: string) => `${API_BASE_URL}/subjects/${subjectId}`,
+  },
+
+  // Admin endpoints
+  ADMIN: {
+    LOGIN: `${API_BASE_URL}/admin/login`,
+    CHANGE_PASSWORD: `${API_BASE_URL}/admin/change-password`,
+  },
+
   // Health check endpoint
   HEALTH: `${API_BASE_URL}/health`
 };
@@ -34,12 +50,17 @@ export const apiFetch = async <T>(
   options: RequestInit = {}
 ): Promise<T> => {
   try {
+    // Get admin token from localStorage if it exists
+    const adminToken = localStorage.getItem('admin_token');
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      ...(adminToken && { 'admin_token': adminToken }),
+      ...options.headers,
+    };
+
     const response = await fetch(url, {
       ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
+      headers,
     });
 
     if (!response.ok) {

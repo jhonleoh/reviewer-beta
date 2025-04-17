@@ -22,19 +22,22 @@ import {
   Plus,
   Filter,
   Award,
-  Users
+  Users,
+  Lock
 } from "lucide-react";
 import { useLeaderboard, type LeaderboardEntry } from "@/context/LeaderboardContext";
 import { subjects } from "@/data/subjects";
 import LeaderboardManagement from "./admin/LeaderboardManagement";
+import SubjectManagement from "./admin/SubjectManagement";
 
 const Admin = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<"leaderboard" | "users" | "settings">("leaderboard");
+  const [activeTab, setActiveTab] = useState<"leaderboard" | "subjects" | "users" | "settings">("leaderboard");
 
   // Handle admin logout
   const handleLogout = () => {
     localStorage.removeItem("admin_authenticated");
+    localStorage.removeItem("admin_token");
     navigate("/");
   };
 
@@ -75,11 +78,16 @@ const Admin = () => {
 
       {/* Dashboard Tabs */}
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)}>
-        <TabsList className="mb-6 grid w-full grid-cols-3">
+        <TabsList className="mb-6 grid w-full grid-cols-4">
           <TabsTrigger value="leaderboard" className="flex items-center gap-1">
             <Award className="h-4 w-4" />
             <span className="hidden sm:inline">Leaderboard</span>
             <span className="sm:hidden">Scores</span>
+          </TabsTrigger>
+          <TabsTrigger value="subjects" className="flex items-center gap-1">
+            <Lock className="h-4 w-4" />
+            <span className="hidden sm:inline">Subjects</span>
+            <span className="sm:hidden">Subjects</span>
           </TabsTrigger>
           <TabsTrigger value="users" className="flex items-center gap-1">
             <Users className="h-4 w-4" />
@@ -94,6 +102,11 @@ const Admin = () => {
         {/* Leaderboard Management Tab */}
         <TabsContent value="leaderboard">
           <LeaderboardManagement />
+        </TabsContent>
+
+        {/* Subject Management Tab */}
+        <TabsContent value="subjects">
+          <SubjectManagement />
         </TabsContent>
 
         {/* Users Management Tab - Placeholder */}

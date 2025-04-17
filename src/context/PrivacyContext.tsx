@@ -5,6 +5,7 @@ import {
   getSubjectById,
   type Subject
 } from "@/data/subjects";
+import { API_ENDPOINTS, apiFetch } from "@/config/apiConfig";
 
 // Store authenticated subjects in local storage to persist between page reloads
 const LOCAL_STORAGE_KEY = "reviewer-app-authenticated-subjects";
@@ -17,7 +18,7 @@ interface PrivacyContextType {
   hasAccessToSubject: (subjectId: string) => boolean;
 
   // Authenticate with password to access a private subject
-  authenticateSubject: (subjectId: string, password: string) => boolean;
+  authenticateSubject: (subjectId: string, password: string) => Promise<boolean>;
 
   // Revoke access to a subject (logout)
   revokeSubjectAccess: (subjectId: string) => void;
@@ -78,21 +79,53 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
     return authenticatedSubjects.includes(subjectId);
   };
 
-  // Authenticate with password
-  const authenticateSubject = (subjectId: string, password: string): boolean => {
-    // Verify the password with the backend/data layer
-    const isAuthenticated = verifySubjectPassword(subjectId, password);
-
-    if (isAuthenticated) {
-      setAuthenticatedSubjects(prev => {
-        if (prev.includes(subjectId)) {
-          return prev; // Already authenticated
+  // Authenticate with password - now using server-side verification
+  const authenticateSubject = async (subjectId: string, password: string): Promise<boolean> => {
+    try {
+      // First, try server-side verification
+      const response = await apiFetch<{success: boolean, message: string}>(
+        API_ENDPOINTS.SUBJECTS.VERIFY_PASSWORD,
+        {
+          method: 'POST',
+          body: JSON.stringify({ subjectId, password })
         }
-        return [...prev, subjectId];
-      });
-    }
+      );
 
-    return isAuthenticated;
+      let isAuthenticated = response.success;
+
+      // If server verification fails, fall back to client-side verification
+      // This ensures backward compatibility
+      if (!isAuthenticated) {
+        isAuthenticated = verifySubjectPassword(subjectId, password);
+      }
+
+      if (isAuthenticated) {
+        setAuthenticatedSubjects(prev => {
+          if (prev.includes(subjectId)) {
+            return prev; // Already authenticated
+          }
+          return [...prev, subjectId];
+        });
+      }
+
+      return isAuthenticated;
+    } catch (error) {
+      console.error("Error authenticating with server:", error);
+
+      // Fall back to client-side verification if server is unavailable
+      const isAuthenticated = verifySubjectPassword(subjectId, password);
+
+      if (isAuthenticated) {
+        setAuthenticatedSubjects(prev => {
+          if (prev.includes(subjectId)) {
+            return prev; // Already authenticated
+          }
+          return [...prev, subjectId];
+        });
+      }
+
+      return isAuthenticated;
+    }
   };
 
   // Revoke access to a subject
