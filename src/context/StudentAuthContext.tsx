@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
-import { API_ENDPOINTS, apiFetch } from "../config/apiConfig";
+import { API_ENDPOINTS } from "../config/apiConfig";
 
 // Define types for the student data
 export interface Student {
@@ -54,7 +54,7 @@ export const StudentAuthProvider = ({ children }: { children: ReactNode }) => {
       if (data.success && data.student) {
         // Store student data in localStorage for persistence
         localStorage.setItem("currentStudent", JSON.stringify(data.student));
-        // Store studentName for backward compatibility with existing code (optional, depends on your needs)
+        // Store studentName for backward compatibility with existing code
         localStorage.setItem("studentName", data.student.name);
 
         // Update state
