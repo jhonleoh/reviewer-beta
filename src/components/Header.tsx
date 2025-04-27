@@ -1,17 +1,24 @@
 import { useState } from "react";
-import { Book, Trophy, ActivitySquare, Menu } from "lucide-react";
+import { Book, Trophy, ActivitySquare, Menu, User, LogOut } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { useStudentAuth } from "@/context/StudentAuthContext";
 
 const Header = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { currentStudent, logout } = useStudentAuth();
 
   const navigateTo = (path: string) => {
     navigate(path);
     setMobileMenuOpen(false);
+  };
+
+  const handleLogout = () => {
+    logout();
+    window.location.reload(); // Reload to enforce re-authentication
   };
 
   return (
@@ -29,6 +36,23 @@ const Header = () => {
 
         {/* Desktop Navigation */}
         <div className="hidden md:flex items-center gap-2">
+          {/* Student Welcome Message */}
+          {currentStudent && (
+            <div className="flex items-center mr-2 bg-primary-foreground/10 px-3 py-1 rounded-full">
+              <User className="h-4 w-4 text-primary-foreground/80 mr-2" />
+              <span className="text-sm font-medium text-primary-foreground mr-2">
+                {currentStudent.name}
+              </span>
+              <button
+                onClick={handleLogout}
+                className="text-primary-foreground/70 hover:text-primary-foreground ml-1"
+                title="Logout"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           <Button
             variant={location.pathname === "/leaderboard" ? "secondary" : "ghost"}
             size="sm"
@@ -64,6 +88,29 @@ const Header = () => {
                 <Book className="mr-2 h-5 w-5" />
                 Menu
               </h2>
+
+              {/* Mobile Student Info */}
+              {currentStudent && (
+                <div className="bg-muted p-3 rounded-lg mb-2">
+                  <div className="flex items-center mb-2">
+                    <User className="mr-2 h-4 w-4" />
+                    <span className="font-medium">{currentStudent.name}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground mb-2">
+                    Student ID: {currentStudent.studentNumber}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={handleLogout}
+                  >
+                    <LogOut className="mr-2 h-3.5 w-3.5" />
+                    Sign Out
+                  </Button>
+                </div>
+              )}
+
               <Button
                 variant={location.pathname === "/" ? "secondary" : "ghost"}
                 className="justify-start"

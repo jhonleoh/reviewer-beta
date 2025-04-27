@@ -9,6 +9,7 @@
     "dev": "node --watch server.js",
     "mock": "node --watch mockLocalStorage.js",
     "seed": "node seedData.js",
+    "seed-students": "node seedStudents.js",
     "test-connection": "node testConnection.js"
   },
   "dependencies": {

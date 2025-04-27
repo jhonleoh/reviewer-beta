@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -10,11 +14,10 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { getSubjectById } from "@/data/subjects";
 import { getPracticeSetBySubjectId, type Question, QuestionType } from "@/data/practice";
 import { useAppState } from "@/context/StateContext";
-import { encodeData, decodeData } from "@/utils/dataProtection";
 import { useLeaderboard } from "@/context/LeaderboardContext";
-import StudentNamePrompt from "@/components/StudentNamePrompt";
+import { useStudentAuth } from "@/context/StudentAuthContext";
 import LeaderboardRankingDisplay from "@/components/LeaderboardRankingDisplay";
-import { ArrowLeft } from "lucide-react"; // Assuming you're using lucide-react for icons
+import { ArrowLeft } from "lucide-react";
 
 // Helper function to check if answers match regardless of order
 const checkAnswersIgnoreOrder = (userAnswer: string, correctAnswer: string): boolean => {
@@ -25,7 +28,7 @@ const checkAnswersIgnoreOrder = (userAnswer: string, correctAnswer: string): boo
     return answer
       .toLowerCase()
       .split(/[ ,]+|(\band\b)/)
-      .map(part => part?.trim() || '') // Add null/undefined check
+      .map(part => part?.trim() || '')
       .filter(part => part && part !== 'and');
   };
 
@@ -45,7 +48,6 @@ const checkEnumerationAnswer = (
   ignoreOrder: boolean,
   minCorrectAnswers?: number
 ): boolean => {
-  // Check for valid arrays
   if (!Array.isArray(userAnswers) || !Array.isArray(correctAnswers)) {
     return false;
   }
@@ -54,7 +56,6 @@ const checkEnumerationAnswer = (
     return false;
   }
 
-  // Normalize answers
   const normalizeAnswers = (answers: string[]): string[] => {
     return answers.map(answer => (answer || "").toString().trim().toLowerCase());
   };
@@ -62,29 +63,22 @@ const checkEnumerationAnswer = (
   const normalizedUserAnswers = normalizeAnswers(userAnswers);
   const normalizedCorrectAnswers = normalizeAnswers(correctAnswers);
 
-  // Check for minimum correct answers
   if (minCorrectAnswers && typeof minCorrectAnswers === 'number') {
-    // Count how many correct answers the user got
     const correctCount = normalizedUserAnswers.filter(answer =>
       normalizedCorrectAnswers.includes(answer)
     ).length;
-
     return correctCount >= minCorrectAnswers;
   }
 
-  // Check if answers match regardless of order
   if (ignoreOrder) {
-    // Check if all answers are correct regardless of order
     if (normalizedUserAnswers.length !== normalizedCorrectAnswers.length) {
       return false;
     }
-
     return normalizedUserAnswers.every(answer =>
       normalizedCorrectAnswers.includes(answer)
     );
   }
 
-  // Order matters, check if answers are in the same order
   if (normalizedUserAnswers.length !== normalizedCorrectAnswers.length) {
     return false;
   }
@@ -94,7 +88,6 @@ const checkEnumerationAnswer = (
   );
 };
 
-// Update the start of the QuestionRenderer component to make it more mobile-friendly
 const QuestionRenderer = ({
   question,
   userAnswer,
@@ -114,23 +107,15 @@ const QuestionRenderer = ({
         case QuestionType.TRUE_FALSE:
           return userAnswer === question.correctAnswer;
         case QuestionType.QUESTION_ANSWER:
-          // Guard against non-string user answers
           if (typeof userAnswer !== 'string') return false;
           if (typeof question.correctAnswer !== 'string') return false;
-
-          // Check if order should be ignored
           if (question.ignoreOrder) {
             return checkAnswersIgnoreOrder(userAnswer, question.correctAnswer);
           }
-
-          // Case-insensitive comparison for text answers
           return question.correctAnswer.toLowerCase().trim() === userAnswer.toLowerCase().trim();
         case QuestionType.ENUMERATION:
-          // Guard against non-array user answers
           if (!Array.isArray(userAnswer)) return false;
-          // Guard against missing correctAnswers array
           if (!Array.isArray(question.correctAnswers)) return false;
-
           return checkEnumerationAnswer(
             userAnswer,
             question.correctAnswers,
@@ -144,11 +129,9 @@ const QuestionRenderer = ({
     return false;
   };
 
-  // For enumeration questions
   const [currentEnumItem, setCurrentEnumItem] = useState<string>("");
   const [enumItems, setEnumItems] = useState<string[]>([]);
 
-  // Initialize enumeration items when the question loads
   useEffect(() => {
     if (question.type === QuestionType.ENUMERATION && Array.isArray(userAnswer)) {
       setEnumItems(userAnswer as string[]);
@@ -157,17 +140,14 @@ const QuestionRenderer = ({
     }
   }, [question, userAnswer]);
 
-  // Add item to enumeration list
   const addEnumItem = () => {
     if (!currentEnumItem.trim()) return;
-
     const newItems = [...enumItems, currentEnumItem.trim()];
     setEnumItems(newItems);
     setUserAnswer(newItems);
     setCurrentEnumItem("");
   };
 
-  // Remove item from enumeration list
   const removeEnumItem = (index: number) => {
     const newItems = enumItems.filter((_, i) => i !== index);
     setEnumItems(newItems);
@@ -408,31 +388,26 @@ const Practice = () => {
   const { subjectId } = useParams<{ subjectId: string }>();
   const navigate = useNavigate();
   const { state, dispatch } = useAppState();
-  const { addLeaderboardEntry, refreshLeaderboard } = useLeaderboard(); // Added refreshLeaderboard
+  const { addLeaderboardEntry, refreshLeaderboard } = useLeaderboard();
+  const { currentStudent } = useStudentAuth();
 
-  // Get subject and questions
   const subject = subjectId ? getSubjectById(subjectId) : null;
   const practiceSet = subjectId ? getPracticeSetBySubjectId(subjectId) : null;
 
-  // State for the practice quiz
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [userAnswers, setUserAnswers] = useState<(string | number | boolean | null | string[])[]>([]);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [quizCompleted, setQuizCompleted] = useState(false);
 
-  // Add a new state to track auto-advancing to results
   const [autoAdvancing, setAutoAdvancing] = useState(false);
 
-  // Leaderboard-related state
-  const [showNamePrompt, setShowNamePrompt] = useState(false);
+  // Removed StudentNamePrompt
   const [studentName, setStudentName] = useState<string | null>(null);
   const [leaderboardEntryAdded, setLeaderboardEntryAdded] = useState(false);
   const [isAddingToLeaderboard, setIsAddingToLeaderboard] = useState(false);
 
-  // Reset states on component mount (will run only once)
   useEffect(() => {
-    // Reset all quiz-related states
     setCurrentQuestionIndex(0);
     setUserAnswers([]);
     setIsSubmitted(false);
@@ -442,12 +417,10 @@ const Practice = () => {
     setIsAddingToLeaderboard(false);
 
     return () => {
-      // Clean up on unmount
       console.log('Practice component unmounted - resetting states');
     };
-  }, []); // Empty dependency array means this runs only once on mount
+  }, []);
 
-  // Initialize answers array when practice set loads
   useEffect(() => {
     if (practiceSet) {
       const initialAnswers = practiceSet.questions.map(q => {
@@ -456,23 +429,23 @@ const Practice = () => {
       });
       setUserAnswers(initialAnswers);
 
-      // Reset leaderboard entry state for a new quiz attempt
       setLeaderboardEntryAdded(false);
       setIsAddingToLeaderboard(false);
       setQuizCompleted(false);
 
-      // Show name prompt when practice set loads
-      // Check if there's already a saved name
-      const savedName = localStorage.getItem("studentName");
-      if (savedName) {
-        setStudentName(savedName);
+      // Use authenticated student name if available
+      if (currentStudent) {
+        setStudentName(currentStudent.name);
       } else {
-        setShowNamePrompt(true);
+        // Fallback to localStorage for backward compatibility
+        const savedName = localStorage.getItem("studentName");
+        if (savedName) {
+          setStudentName(savedName);
+        }
       }
     }
-  }, [practiceSet]);
+  }, [practiceSet, currentStudent]);
 
-  // If no subject or practice set is found
   if (!subject || !practiceSet) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -495,59 +468,37 @@ const Practice = () => {
   const currentQuestion = practiceSet.questions[currentQuestionIndex];
   const progress = ((currentQuestionIndex + 1) / practiceSet.questions.length) * 100;
 
-  // Update the user's answer for the current question
   const setUserAnswer = (answer: string | number | boolean | string[]) => {
     const newAnswers = [...userAnswers];
     newAnswers[currentQuestionIndex] = answer;
     setUserAnswers(newAnswers);
   };
 
-  // Handle submitting the current answer
   const handleSubmit = () => {
     setIsSubmitted(true);
-
-    // If this is the last question, automatically show results after a short delay
     if (currentQuestionIndex === practiceSet.questions.length - 1) {
-      // Hide any buttons by setting a flag
       setAutoAdvancing(true);
-
       setTimeout(() => {
         handleNext();
-      }, 800); // Reduced from 1500ms to 800ms for faster transition to results
+      }, 800);
     }
   };
 
-  // Move to the next question
   const handleNext = () => {
     setIsSubmitted(false);
-
     if (currentQuestionIndex < practiceSet.questions.length - 1) {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
     } else {
-      // When the last question is completed, show results immediately
-      console.log('Quiz completed, preparing to add leaderboard entry');
       setQuizCompleted(true);
-
-      // Make sure leaderboardEntryAdded is false to allow adding a new entry
       setLeaderboardEntryAdded(false);
       setIsAddingToLeaderboard(false);
-
       dispatch({ type: "COMPLETE_PRACTICE_MODE", payload: subject.id });
-
-      // Automatically show results without requiring user interaction
       setShowResults(true);
     }
   };
 
-  // Handle name prompt close
-  const handleNamePromptClose = (name: string | null) => {
-    setShowNamePrompt(false);
-    if (name) {
-      setStudentName(name);
-    }
-  };
+  // Removed handleNamePromptClose
 
-  // Calculate score
   const calculateScore = () => {
     let correct = 0;
 
@@ -597,7 +548,7 @@ const Practice = () => {
       }
     });
 
-    const total = practiceSet.questions.length || 1; // Prevent division by zero
+    const total = practiceSet.questions.length || 1;
     const percentage = Math.round((correct / total) * 100);
 
     return {
@@ -609,33 +560,20 @@ const Practice = () => {
 
   const scoreData = calculateScore();
 
-  // Add to leaderboard when quiz is completed - with robust duplicate prevention and improved loading states
   useEffect(() => {
     let isMounted = true;
     let addEntryInProgress = false;
 
     const addEntryToLeaderboard = async () => {
-      // Guard clauses to strictly control when we add entries
       if (!quizCompleted || !studentName || leaderboardEntryAdded || addEntryInProgress) {
-        console.log('Skipping leaderboard entry - conditions not met:', {
-          quizCompleted,
-          studentName: !!studentName,
-          leaderboardEntryAdded,
-          addEntryInProgress
-        });
         return;
       }
 
-      // Set flags to prevent duplicate execution
       addEntryInProgress = true;
       setIsAddingToLeaderboard(true);
 
       try {
-        console.log(`Submitting leaderboard entry for ${studentName} with score ${scoreData.score}/${scoreData.total}`);
-
-        // Only proceed if the component is still mounted
         if (isMounted) {
-          // Add a timestamp-based unique identifier to avoid duplicates
           const uniqueScore = {
             name: studentName,
             subjectId: subject.id,
@@ -646,20 +584,13 @@ const Practice = () => {
 
           await addLeaderboardEntry(uniqueScore);
 
-          // Set flag that we've added the entry to prevent duplicate submissions
           if (isMounted) {
-            console.log('Successfully added entry to leaderboard');
             setLeaderboardEntryAdded(true);
-
-            // Force refresh the leaderboard data to update the displayed points immediately
             refreshLeaderboard();
           }
         }
       } catch (error) {
-        console.error("Error adding entry to leaderboard:", error);
-        // We still mark it as added to prevent multiple attempts
         if (isMounted) {
-          console.log('Marking entry as added despite error');
           setLeaderboardEntryAdded(true);
         }
       } finally {
@@ -670,9 +601,7 @@ const Practice = () => {
       }
     };
 
-    // Use a smaller delay to ensure state is settled before adding to leaderboard
     if (quizCompleted && studentName && !leaderboardEntryAdded && !addEntryInProgress) {
-      // Reduced timeout from 300ms to 100ms for faster response
       const timeoutId = setTimeout(addEntryToLeaderboard, 100);
       return () => {
         clearTimeout(timeoutId);
@@ -680,15 +609,13 @@ const Practice = () => {
       };
     }
 
-    // Add a timeout to force resolve the loading state in case of any hang
     if (isAddingToLeaderboard && !leaderboardEntryAdded) {
       const forceResolveTimeout = setTimeout(() => {
         if (isMounted && isAddingToLeaderboard) {
-          console.log('Force resolving loading state after timeout');
           setIsAddingToLeaderboard(false);
           setLeaderboardEntryAdded(true);
         }
-      }, 2000); // Force resolve after 2 seconds (reduced from 3 seconds)
+      }, 2000);
 
       return () => {
         clearTimeout(forceResolveTimeout);
@@ -701,7 +628,6 @@ const Practice = () => {
     };
   }, [quizCompleted, studentName, leaderboardEntryAdded, isAddingToLeaderboard, addLeaderboardEntry, subject.id, scoreData, refreshLeaderboard]);
 
-  // Determine if the current answer is valid for submission
   const isCurrentAnswerValid = () => {
     const answer = userAnswers[currentQuestionIndex];
 
@@ -716,13 +642,7 @@ const Practice = () => {
 
   return (
     <div className="container mx-auto px-3 py-4 md:px-4 md:py-6">
-      {/* Student name prompt */}
-      <StudentNamePrompt
-        open={showNamePrompt}
-        onClose={handleNamePromptClose}
-        subjectId={subject.id}
-        subjectTitle={subject.title}
-      />
+      {/* StudentNamePrompt removed */}
 
       <div className="mb-4 flex items-center justify-between md:mb-6">
         <div className="flex items-center">
@@ -769,7 +689,6 @@ const Practice = () => {
               Submit Answer
             </Button>
           ) : (
-            // Only show the Next/See Results button if not auto-advancing
             !autoAdvancing && (
               <Button
                 onClick={handleNext}
@@ -783,14 +702,10 @@ const Practice = () => {
         </CardFooter>
       </Card>
 
-      {/* Results Dialog */}
       <Dialog
         open={showResults}
         onOpenChange={(open) => {
-          // Only allow closing via the explicit "Return to Subject" button
-          // Prevent closing by clicking outside or pressing escape
           if (open === false) {
-            // Allow closing with explicit button click
             navigate(`/subject/${subject.id}`);
             setShowResults(false);
             return;
@@ -814,8 +729,6 @@ const Practice = () => {
                 ? "Great job! You've mastered this subject."
                 : "Keep practicing to improve your score."}
             </p>
-
-            {/* Show Leaderboard ranking display as soon as possible */}
             {studentName && (
               <div className="mt-2 max-h-[50vh] overflow-y-auto">
                 <LeaderboardRankingDisplay
@@ -827,8 +740,6 @@ const Practice = () => {
                 />
               </div>
             )}
-
-            {/* Loading indicator only if we haven't recorded the entry yet and loading is in progress */}
             {studentName && isAddingToLeaderboard && !leaderboardEntryAdded && (
               <div className="mt-3 flex justify-center">
                 <div className="flex flex-col items-center">

@@ -64,6 +64,16 @@ export const subjects: Subject[] = [
     hasFlashcards: true,
     archived: false,
   },
+  // Add test subject for leaderboard testing
+  {
+    id: "test_subject",
+    title: "Test Subject",
+    description: "Test subject for leaderboard recording",
+    icon: "Beaker",
+    hasPractice: true,
+    hasFlashcards: false,
+    archived: false,
+  },
 ];
 
 // Utility function to get a subject by ID

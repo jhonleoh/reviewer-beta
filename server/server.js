@@ -6,6 +6,7 @@ import path from 'path';
 import leaderboardRoutes from './routes/leaderboard.js';
 import adminRoutes from './routes/admin.js';
 import appStatusRoutes from './routes/appStatus.js'; // Added appStatus route
+import studentRoutes from './routes/students.js'; // Import the new student routes
 
 // Load environment variables
 dotenv.config();
@@ -29,6 +30,7 @@ app.use(express.static(path.join(process.cwd(), 'public')));
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/app-status', appStatusRoutes); // Added appStatus route
+app.use('/api/students', studentRoutes); // Add the new student routes
 
 // Test endpoint for admin password verification
 app.get('/test-admin-login', (req, res) => {

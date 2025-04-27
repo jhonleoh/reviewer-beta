@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 
 import Layout from "@/components/Layout";
@@ -14,11 +14,13 @@ import NotFound from "@/pages/NotFound";
 import Admin from "@/pages/Admin";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AdminRoute from "@/components/AdminRoute";
+import StudentNumberInput from "@/components/StudentNumberInput";
 
 import { StateProvider } from "@/context/StateContext";
 import { ArchiveProvider } from "@/context/ArchiveContext";
 import { PrivacyProvider } from "@/context/PrivacyContext";
 import { LeaderboardProvider } from "@/context/LeaderboardContext";
+import { StudentAuthProvider, useStudentAuth } from "@/context/StudentAuthContext";
 import { applySourceProtection } from "@/utils/dataProtection";
 
 import { Loader2 } from "lucide-react";
@@ -32,7 +34,12 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 // AppContent component for routing
-const AppContent = () => {
+const AppContent = ({ checkpointPassed }: { checkpointPassed: boolean }) => {
+  // If checkpoint is not passed, don't render the routes
+  if (!checkpointPassed) {
+    return null;
+  }
+
   return (
     <Router>
       <Routes>
@@ -66,16 +73,51 @@ const AppContent = () => {
   );
 };
 
+// Main App with authentication flow
+const AuthenticatedApp = () => {
+  const [checkpointPassed, setCheckpointPassed] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const { isAuthenticated } = useStudentAuth();
+
+  useEffect(() => {
+    // Check if the user has already passed the checkpoint
+    const passed = localStorage.getItem("checkpointPassed") === "true";
+    setCheckpointPassed(isAuthenticated || passed);
+    setIsLoading(false);
+  }, [isAuthenticated]);
+
+  const handleAccessGranted = () => {
+    setCheckpointPassed(true);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-black">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {!checkpointPassed && (
+        <StudentNumberInput onAccessGranted={handleAccessGranted} />
+      )}
+      <AppContent checkpointPassed={checkpointPassed} />
+      <Toaster />
+    </>
+  );
+};
+
 function App() {
   return (
     <StateProvider>
       <PrivacyProvider>
         <LeaderboardProvider>
           <ArchiveProvider>
-            <>
-              <AppContent />
-              <Toaster />
-            </>
+            <StudentAuthProvider>
+              <AuthenticatedApp />
+            </StudentAuthProvider>
           </ArchiveProvider>
         </LeaderboardProvider>
       </PrivacyProvider>

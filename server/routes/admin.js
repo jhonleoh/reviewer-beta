@@ -3,7 +3,7 @@ import express from 'express';
 const router = express.Router();
 
 // Hardcoded admin password - in a real production app, this would be stored securely
-const ADMIN_PASSWORD = "it1f2024"; // Simple plaintext password for testing
+const ADMIN_PASSWORD = "admin1234"; // Simple plaintext password for testing
 
 // Admin login endpoint with minimal complexity
 router.post('/login', async (req, res) => {

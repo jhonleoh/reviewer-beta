@@ -379,14 +379,14 @@ export const fitt2Practice: PracticeSet = {
       id: "fitt2-q53",
       type: QuestionType.QUESTION_ANSWER,
       question: "Which eating disorder is characterized by recurring episodes of consuming large quantities of food without compensatory behaviors?",
-      correctAnswer: "Binge Eating Disorder (BED)",
+      correctAnswer: "Binge Eating Disorder",
       explanation: "Binge Eating Disorder (BED) is characterized by recurring episodes of consuming large quantities of food in a short time without the compensatory behaviors seen in bulimia."
     },
     {
       id: "fitt2-q54",
       type: QuestionType.ENUMERATION,
       question: "List the 5 principles of training represented by the S.P.O.R.T acronym.",
-      correctAnswers: ["Specificity", "Progression", "Overload", "Reversibility", "Tedium (Variety)"],
+      correctAnswers: ["Specificity", "Progression", "Overload", "Reversibility", "Tedium"],
       ignoreOrder: false,
       explanation: "The S.P.O.R.T acronym represents the principles of training: Specificity, Progression, Overload, Reversibility, and Tedium (Variety)."
     },

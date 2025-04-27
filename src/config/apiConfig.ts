@@ -49,6 +49,11 @@ export const API_ENDPOINTS = {
     UPDATE: `${API_BASE_URL}/app-status/update`,
   },
 
+  // Student endpoints
+  STUDENTS: {
+    AUTHENTICATE: `${API_BASE_URL}/students/authenticate`,
+  },
+
   // Health check endpoint
   HEALTH: `${API_BASE_URL}/health`
 };
