@@ -7,10 +7,18 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
+
+// CORS configuration to allow requests from your frontend domain
+const corsOptions = {
+  origin: ['https://reviewer.cavcount.app', 'http://localhost:5173', 'https://reviewer-beta-jhonleohs-projects.vercel.app/'],
+  methods: ['GET', 'POST'],
+  credentials: true,
+  optionsSuccessStatus: 204
+};
 
 // Middleware
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.json());
 
 // Student data - only accessible server-side
@@ -57,11 +65,22 @@ const studentData = [
   { studentNumber: "20242024", name: "Test User" } // Test user
 ];
 
+// Root endpoint for testing
+app.get('/', (req, res) => {
+  res.json({
+    status: 'ok',
+    message: 'Student Authentication API is running'
+  });
+});
+
 // Student authentication endpoint
 app.post('/api/students/authenticate', (req, res) => {
+  console.log('Authentication request received:', req.body);
+
   const { studentNumber } = req.body;
 
   if (!studentNumber) {
+    console.log('Missing student number in request');
     return res.status(400).json({
       success: false,
       errorMessage: 'Student number is required'
@@ -72,6 +91,7 @@ app.post('/api/students/authenticate', (req, res) => {
   const student = studentData.find(s => s.studentNumber === studentNumber);
 
   if (student) {
+    console.log('Student authenticated successfully:', student.studentNumber);
     // Return success with student data
     return res.status(200).json({
       success: true,
@@ -81,6 +101,7 @@ app.post('/api/students/authenticate', (req, res) => {
       }
     });
   } else {
+    console.log('Invalid student number:', studentNumber);
     // Student not found
     return res.status(401).json({
       success: false,

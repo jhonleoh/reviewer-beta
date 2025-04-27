@@ -1,10 +1,13 @@
 // API configuration for the Reviewer app
 
 // Base API URL - use environment variable in production, fallback to localhost for development
+// For the authentication server, we'll use a dedicated URL
+const AUTH_API_URL = import.meta.env.VITE_AUTH_API_URL || 'http://localhost:3000';
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
 // For debugging
 console.log('API_BASE_URL:', API_BASE_URL);
+console.log('AUTH_API_URL:', AUTH_API_URL);
 
 // API endpoints
 export const API_ENDPOINTS = {
@@ -49,9 +52,9 @@ export const API_ENDPOINTS = {
     UPDATE: `${API_BASE_URL}/app-status/update`,
   },
 
-  // Student endpoints
+  // Student endpoints - use the auth API URL specifically for student authentication
   STUDENTS: {
-    AUTHENTICATE: `${API_BASE_URL}/students/authenticate`,
+    AUTHENTICATE: `${AUTH_API_URL}/api/students/authenticate`,
   },
 
   // Health check endpoint
